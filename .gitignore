@@ -1,0 +1,31 @@
+# Private planning documents - never commit
+.spec/
+CONTRACT.md
+
+# Python & tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+.pyrefly/
+.hypothesis/
+.coverage
+htmlcov/
+
+# Holdout local caches, datasets, and Inspect binary logs
+.holdout_cache/
+.holdout_data/
+logs/
+*.eval
+*.sqlite
+*.sqlite3
+*.db
+
+# Secrets & environment
+.env
+.env.*
+!.env.example
