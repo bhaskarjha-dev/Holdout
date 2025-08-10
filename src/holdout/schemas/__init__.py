@@ -1,4 +1,4 @@
-"""Pydantic v2 contract schemas for Holdout (Contract C2)."""
+"""Pydantic v2 contract schemas for Holdout (C1-C6 consumed and C2, C8 owned)."""
 
 from holdout.schemas.c2 import (
     CalibrationRef,
@@ -31,8 +31,37 @@ from holdout.schemas.c2 import (
     UxTimings,
     VerbosityBiasReport,
 )
+from holdout.schemas.consumed import (
+    ApprovalDecidedPayload,
+    ApprovalPreview,
+    ApprovalRequestedPayload,
+    C1CorpusManifest,
+    C1Document,
+    C3Citation,
+    C3RagAnswerPayload,
+    C3Usage,
+    C4EventType,
+    C4RunEvent,
+    C4RunState,
+    ModelAliasEntry,
+    ModelPriceEntry,
+    ModelsConfig,
+    PricesTable,
+    ToolCallFinishedPayload,
+)
 
 __all__ = [
+    "ApprovalDecidedPayload",
+    "ApprovalPreview",
+    "ApprovalRequestedPayload",
+    "C1CorpusManifest",
+    "C1Document",
+    "C3Citation",
+    "C3RagAnswerPayload",
+    "C3Usage",
+    "C4EventType",
+    "C4RunEvent",
+    "C4RunState",
     "CalibrationRef",
     "CaseMetadata",
     "CaseRecord",
@@ -55,11 +84,16 @@ __all__ = [
     "KappaEstimate",
     "MetricResult",
     "MetricRole",
+    "ModelAliasEntry",
+    "ModelPriceEntry",
+    "ModelsConfig",
     "PositionBiasReport",
+    "PricesTable",
     "RunResults",
     "SampleResult",
     "SourceSpan",
     "SuiteConfig",
+    "ToolCallFinishedPayload",
     "UxTimings",
     "VerbosityBiasReport",
 ]
