@@ -1,0 +1,28 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: ruff format check
+        entry: uv run --no-sync ruff format --check src tests scripts
+        language: system
+        pass_filenames: false
+      - id: ruff-check
+        name: ruff lint
+        entry: uv run --no-sync ruff check src tests scripts
+        language: system
+        pass_filenames: false
+      - id: pyrefly
+        name: pyrefly typecheck
+        entry: uv run --no-sync pyrefly check
+        language: system
+        pass_filenames: false
+      - id: zizmor
+        name: zizmor workflow audit
+        entry: uv run --no-sync zizmor .github action.yml templates/adopter
+        language: system
+        pass_filenames: false
+      - id: hygiene
+        name: holdout hygiene check
+        entry: uv run --no-sync python scripts/hygiene_check.py
+        language: system
+        pass_filenames: false
