@@ -2,9 +2,9 @@
 
 Evaluation harness and regression gate built on Inspect AI.
 
-## Quick Start
+- Methodology & unaided core modules: [docs/PROCESS.md](docs/PROCESS.md)
 
 ```bash
 uv sync --dev
-uv run pytest
+uv run python scripts/tasks.py check
 ```
