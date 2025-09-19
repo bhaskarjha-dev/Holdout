@@ -1,0 +1,78 @@
+schema_version: "1.0.0"
+default_provider: gemini
+aliases:
+  chat-default:
+    provider: gemini
+    model: gemini-2.5-flash
+    api_key_env: GEMINI_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 15
+    max_tpm: 250000
+    max_rpd: 1000
+    fallback: chat-cheap
+  chat-cheap:
+    provider: gemini
+    model: gemini-2.5-flash-lite
+    api_key_env: GEMINI_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 15
+    max_tpm: 250000
+    max_rpd: 1000
+    fallback: exp-groq-llama
+  judge:
+    provider: gemini
+    model: gemini-2.5-flash
+    api_key_env: GEMINI_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 15
+    max_tpm: 250000
+    max_rpd: 1000
+    fallback: judge-secondary
+  judge-secondary:
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    model: llama-3.3-70b-versatile
+    api_key_env: GROQ_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 30
+    max_tpm: 100000
+    max_rpd: 1000
+  exp-groq-llama:
+    provider: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    model: llama-3.3-70b-versatile
+    api_key_env: GROQ_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 30
+    max_tpm: 100000
+    max_rpd: 1000
+  exp-anthropic-haiku:
+    provider: anthropic
+    model: claude-3-5-haiku-20241022
+    api_key_env: ANTHROPIC_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 30
+    max_tpm: 200000
+    max_rpd: 2000
+  exp-openai-mini:
+    provider: openai
+    model: gpt-4o-mini
+    api_key_env: OPENAI_API_KEY
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 60
+    max_tpm: 250000
+    max_rpd: 5000
+  rerank:
+    provider: local
+    model: bge-reranker-v2-m3
+    supports_sampling_params: false
+    max_rpm: 600
+    max_tpm: 1000000
+    max_rpd: 100000

@@ -22,8 +22,13 @@ classifiers = [
 ]
 
 dependencies = [
+  "anthropic>=0.60.0,<3.0.0",
+  "anyio>=4.9.0,<5.0.0",
+  "google-genai>=1.25.0,<4.0.0",
+  "httpx>=0.28.0,<1.0.0",
   "inspect-ai>=0.3.120,<0.4.0",
   "jsonschema>=4.23.0,<5.0.0",
+  "openai>=1.95.0,<4.0.0",
   "opentelemetry-api>=1.36.0,<2.0.0",
   "opentelemetry-sdk>=1.36.0,<2.0.0",
   "opentelemetry-semantic-conventions>=0.57b0",
@@ -41,6 +46,7 @@ dev = [
   "hypothesis>=6.135.0,<7.0.0",
   "pyrefly>=1.0.0,<2.0.0",
   "pytest>=8.4.0,<10.0.0",
+  "respx>=0.22.0,<1.0.0",
   "ruff>=0.12.0,<0.18.0",
 ]
 
