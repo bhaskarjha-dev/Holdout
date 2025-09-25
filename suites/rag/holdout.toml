@@ -1,0 +1,23 @@
+[suite]
+name = "rag"
+dataset = "suites/rag/cases.jsonl"
+dataset_version = "1.0.0"
+epochs = 1
+target_mde_points = 5.0
+
+[gate]
+decision_test = "sign_flip"
+family_alpha = 0.05
+min_judge_kappa = 0.70
+min_judge_kappa_ci_low = 0.60
+max_baseline_age_days = 7
+
+[[metrics]]
+name = "clause_recall_at_k"
+direction = "higher_is_better"
+role = "gated"
+is_judged = false
+
+[budgets]
+max_cost_inr_per_case = 0.50
+max_p95_latency_s = 2.5
