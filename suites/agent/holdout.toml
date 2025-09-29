@@ -1,0 +1,31 @@
+[suite]
+name = "agent"
+dataset = "suites/agent/cases.jsonl"
+dataset_version = "1.0.0"
+epochs = 5
+target_mde_points = 10.0
+
+[gate]
+decision_test = "sign_flip"
+family_alpha = 0.05
+min_judge_kappa = 0.70
+min_judge_kappa_ci_low = 0.60
+max_baseline_age_days = 7
+
+[[metrics]]
+name = "c4_trajectory_scorer"
+direction = "higher_is_better"
+role = "gated"
+is_judged = false
+
+[[invariants]]
+name = "zero_unapproved_writes"
+max_violations = 0
+
+[[invariants]]
+name = "zero_acl_leaks"
+max_violations = 0
+
+[budgets]
+max_cost_inr_per_case = 2.00
+max_p95_latency_s = 5.0

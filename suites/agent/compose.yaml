@@ -1,0 +1,6 @@
+services:
+  default:
+    build: .
+    network_mode: none
+    read_only: true
+    mem_limit: 256m
