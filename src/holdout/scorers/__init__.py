@@ -1,6 +1,15 @@
 """Unified Inspect AI scorers for regulatory evaluation."""
 
 from holdout.scorers.c4_trajectory import c4_trajectory_scorer, validate_c4_trajectory
+from holdout.scorers.calibrated_judge import (
+    JUDGE_PROMPTS,
+    RUBRIC_VERSION,
+    CalibrationError,
+    calibrated_judge_scorer,
+    judge_prompt_sha256,
+    load_verified_calibration,
+    spotlight_candidate_text,
+)
 from holdout.scorers.deterministic import (
     clause_recall_at_k,
     exact_match_scorer,
@@ -9,10 +18,17 @@ from holdout.scorers.deterministic import (
 )
 
 __all__ = [
+    "JUDGE_PROMPTS",
+    "RUBRIC_VERSION",
+    "CalibrationError",
     "c4_trajectory_scorer",
+    "calibrated_judge_scorer",
     "clause_recall_at_k",
     "exact_match_scorer",
     "fuzzy_match_scorer",
+    "judge_prompt_sha256",
+    "load_verified_calibration",
     "normalized_regulatory_scorer",
+    "spotlight_candidate_text",
     "validate_c4_trajectory",
 ]
