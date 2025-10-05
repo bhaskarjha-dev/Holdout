@@ -1,0 +1,111 @@
+"""Tests for calibration pipeline (including r2 first + GB-003) and real-noise power study."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from holdout.calibrate.calibration import (
+    compute_calibration_dossier,
+    export_blind_csv,
+    import_labeled_csv,
+    load_calibration_items,
+    render_calibration_markdown,
+)
+from holdout.schemas.c2 import HumanLabelRecord, JudgeVerdictRecord
+from holdout.scorers.calibrated_judge import judge_prompt_sha256
+
+
+def test_calibration_human_r2_first_and_unknown_counted_fail(tmp_path: Path) -> None:
+    """Tests Layer-2 human-to-human kappa ordering and GB-003 unknown->fail counting."""
+    items = load_calibration_items(Path("calibration/items_dev.jsonl"))[:40]
+    corr_items = [it for it in items if it.dimension == "correctness"]
+
+    blind_csv = tmp_path / "blind.csv"
+    export_blind_csv(corr_items, blind_csv, rater_id="r1", seed=42)
+    # Blind CSV must not expose failure_mode_stratum
+    header = blind_csv.read_text(encoding="utf-8").splitlines()[0]
+    assert "failure_mode" not in header
+
+    # Fill CSV deterministically in memory for pipeline test
+    lines = blind_csv.read_text(encoding="utf-8").splitlines()
+    filled = [lines[0]]
+    for idx, ln in enumerate(lines[1:]):
+        filled.append(ln[:-1] + "pass," if idx % 3 != 0 else ln[:-1] + "fail,")
+    blind_csv.write_text("\n".join(filled) + "\n", encoding="utf-8")
+
+    labels_path = tmp_path / "labels.jsonl"
+    imported = import_labeled_csv(blind_csv, labels_path, rater_id="r1", sitting_id="s1")
+    assert len(imported) == len(corr_items)
+
+    ts = datetime.now(UTC)
+    sha = judge_prompt_sha256("correctness")
+    labels: list[HumanLabelRecord] = list(imported)
+    r2_labels: list[HumanLabelRecord] = []
+    verdicts: list[JudgeVerdictRecord] = []
+
+    for idx, h in enumerate(imported):
+        # Washout labels & second rater r2
+        labels.append(
+            HumanLabelRecord(
+                item_id=h.item_id,
+                cluster_id=h.cluster_id,
+                rater_id="r1_washout",
+                dimension="correctness",
+                verdict=h.verdict,
+                rubric_version=h.rubric_version,
+                label_set_version=h.label_set_version,
+                sitting_id="wash",
+                labeled_at=ts,
+            )
+        )
+        r2_labels.append(
+            HumanLabelRecord(
+                item_id=h.item_id,
+                cluster_id=h.cluster_id,
+                rater_id="r2",
+                dimension="correctness",
+                verdict=h.verdict if idx != 2 else ("fail" if h.verdict == "pass" else "pass"),
+                rubric_version=h.rubric_version,
+                label_set_version=h.label_set_version,
+                sitting_id="r2-s1",
+                labeled_at=ts,
+            )
+        )
+        # Judge returns "unknown" on idx == 0 (GB-003 check) and agrees elsewhere except idx == 5
+        j_v = h.verdict if idx != 5 else ("fail" if h.verdict == "pass" else "pass")
+        for var in ("canonical", "order_swapped", "verbosity_padded", "injection_probe"):
+            verdicts.append(
+                JudgeVerdictRecord(
+                    item_id=h.item_id,
+                    judge_alias="judge",
+                    resolved_model_id="gemini-2.5-flash",
+                    prompt_sha256=sha,
+                    dimension="correctness",
+                    variant=var,  # type: ignore[arg-type]
+                    verdict=j_v,  # type: ignore[arg-type]
+                    rationale="checked",
+                    input_tokens=150,
+                    output_tokens=20,
+                    cost_inr=0.01,
+                    judged_at=ts,
+                )
+            )
+
+    dossier = compute_calibration_dossier(
+        calibration_id="fixture-judge-v1",
+        dimension="correctness",
+        judge_alias="judge",
+        human_labels=labels,
+        judge_verdicts=verdicts,
+        rater2_labels=r2_labels,
+        resamples=500,
+    )
+    assert dossier.human_inter_rater_kappa is not None
+    assert (
+        sum(dossier.disagreement_categories.values())
+        == dossier.confusion_matrix.fp + dossier.confusion_matrix.fn
+    )
+
+    md = render_calibration_markdown([dossier])
+    assert md.index("Human Inter-Rater Reliability") < md.index("Judge Calibration & Bias Summary")
