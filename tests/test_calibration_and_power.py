@@ -12,6 +12,12 @@ from holdout.calibrate.calibration import (
     load_calibration_items,
     render_calibration_markdown,
 )
+from holdout.power.simulator import (
+    NoiseProfile,
+    noise_profile_from_calibration,
+    run_power_cell,
+    run_power_simulation,
+)
 from holdout.schemas.c2 import HumanLabelRecord, JudgeVerdictRecord
 from holdout.scorers.calibrated_judge import judge_prompt_sha256
 
@@ -109,3 +115,57 @@ def test_calibration_human_r2_first_and_unknown_counted_fail(tmp_path: Path) -> 
 
     md = render_calibration_markdown([dossier])
     assert md.index("Human Inter-Rater Reliability") < md.index("Judge Calibration & Bias Summary")
+
+    profile = noise_profile_from_calibration(dossier)
+    assert 0.5 <= profile.judge_tpr <= 1.0
+
+
+def test_real_noise_power_simulation_meets_80_power_and_5_fa() -> None:
+    profile = NoiseProfile(
+        name="calibrated-judge-test",
+        base_true_pass_rate=0.82,
+        judge_tpr=0.92,
+        judge_tnr=0.90,
+        epoch_flip_prob=0.08,
+        n_gated_metrics=1,
+    )
+    cell = run_power_cell(
+        profile,
+        n=300,
+        epochs=3,
+        drop_points=5.0,
+        n_trials=2000,
+        perm_resamples=1000,
+        seed=42,
+    )
+    assert cell.power >= 0.80, f"Expected >= 80% power, got {cell.power}"
+    assert cell.false_alarm_rate <= 0.055, f"Expected <= 5% FA, got {cell.false_alarm_rate}"
+
+    # Verify 3-metric Holm FWER control also remains <= 5.5% and detects 5-pt drop at 5 epochs
+    profile_holm = NoiseProfile(
+        name="calibrated-judge-holm3",
+        base_true_pass_rate=0.82,
+        judge_tpr=0.92,
+        judge_tnr=0.90,
+        epoch_flip_prob=0.08,
+        n_gated_metrics=3,
+    )
+    cell_holm = run_power_cell(
+        profile_holm,
+        n=300,
+        epochs=5,
+        drop_points=5.0,
+        n_trials=1000,
+        perm_resamples=1000,
+        seed=7,
+    )
+    assert cell_holm.power >= 0.80, f"Expected >= 80% Holm power at 5 ep, got {cell_holm.power}"
+    assert cell_holm.false_alarm_rate <= 0.055
+
+    full = run_power_simulation(
+        profile,
+        headline_n=300,
+        headline_epochs=3,
+        n_trials=600,
+    )
+    assert len(full.mde_table) == 8
