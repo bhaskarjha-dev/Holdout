@@ -1,0 +1,549 @@
+"""Holdout CLI exposing init, run, results, gate, label, calibrate, power, taxonomy, online, export, adoption, evidence, and demo."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import typer
+from rich.console import Console
+from rich.prompt import Prompt
+
+import holdout
+from holdout.calibrate.calibration import (
+    compute_calibration_dossier,
+    export_blind_csv,
+    import_labeled_csv,
+    load_calibration_items,
+    load_human_labels,
+    load_judge_verdicts,
+    render_calibration_markdown,
+    run_live_judge_calibration,
+)
+from holdout.exporters.promptfoo import export_cases_to_promptfoo
+from holdout.gate.engine import evaluate_gate, load_base_gate_config, render_gate_markdown
+from holdout.online.batch import promote_feedback_batch
+from holdout.power.simulator import (
+    NoiseProfile,
+    noise_profile_from_calibration,
+    run_power_simulation,
+)
+from holdout.runner.inspect_adapter import current_git_sha, load_c2_cases
+from holdout.schemas.c2 import (
+    CaseMetadata,
+    CaseRecord,
+    Dimension,
+    HumanLabelRecord,
+    JudgeCalibrationRecord,
+    RaterId,
+    RunResults,
+    SampleResult,
+    Verdict,
+)
+from holdout.schemas.consumed import ModelsConfig
+
+app = typer.Typer(name="holdout", no_args_is_help=True, add_completion=False)
+label_app = typer.Typer(name="label", help="Blind randomized human labeling workflows.")
+export_app = typer.Typer(name="export", help="Export suites to external formats.")
+app.add_typer(label_app, name="label")
+app.add_typer(export_app, name="export")
+
+console = Console()
+
+
+def _load_samples(path: Path) -> list[SampleResult]:
+    return [
+        SampleResult.model_validate_json(ln)
+        for ln in path.read_text(encoding="utf-8").splitlines()
+        if ln.strip()
+    ]
+
+
+@app.command()
+def version() -> None:
+    """Print Holdout version."""
+    typer.echo(f"holdout {holdout.__version__}")
+
+
+@app.command()
+def init(
+    target_dir: Path = typer.Argument(Path("."), help="Target repository directory to scaffold"),
+    suite_name: str = typer.Option("starter", help="Starter suite name"),
+) -> None:
+    """Scaffold holdout.toml, starter C2 JSONL dataset, and hardened workflow."""
+    target_dir.mkdir(parents=True, exist_ok=True)
+    suites_dir = target_dir / "suites" / suite_name
+    suites_dir.mkdir(parents=True, exist_ok=True)
+    wf_dir = target_dir / ".github" / "workflows"
+    wf_dir.mkdir(parents=True, exist_ok=True)
+
+    toml_content = f"""[suite]
+name = "{suite_name}"
+dataset = "suites/{suite_name}/cases.jsonl"
+dataset_version = "1.0.0"
+epochs = 1
+target_mde_points = 5.0
+
+[gate]
+decision_test = "sign_flip"
+family_alpha = 0.05
+min_judge_kappa = 0.70
+min_judge_kappa_ci_low = 0.60
+max_baseline_age_days = 7
+relevant_globs = ["src/**", "prompts/**", "holdout.toml"]
+
+[[metrics]]
+name = "normalized_regulatory_scorer"
+direction = "higher_is_better"
+role = "gated"
+is_judged = false
+
+[budgets]
+max_cost_inr_per_case = 0.50
+max_p95_latency_s = 2.5
+"""
+    (target_dir / "holdout.toml").write_text(toml_content, encoding="utf-8")
+
+    starter_cases = [
+        CaseRecord(
+            id=f"{suite_name}-001",
+            input="State the minimum CRAR for Scheduled Commercial Banks under RBI Master Circular.",
+            target="9%",
+            metadata=CaseMetadata(
+                split="test",
+                suite_kind="offline",
+                tier="regression",
+                source="hand",
+                tags=["rbi", "capital"],
+                fixture_prediction="9%",
+            ),
+        ),
+        CaseRecord(
+            id=f"{suite_name}-002",
+            input="Normalize circular RBI / 2025 - 26 / 104.",
+            target="RBI/2025-26/104",
+            metadata=CaseMetadata(
+                split="test",
+                suite_kind="offline",
+                tier="regression",
+                source="hand",
+                tags=["rbi", "identifier"],
+                fixture_prediction="RBI/2025-26/104",
+            ),
+        ),
+    ]
+    cases_path = suites_dir / "cases.jsonl"
+    cases_path.write_text(
+        "\n".join(c.model_dump_json() for c in starter_cases) + "\n",
+        encoding="utf-8",
+    )
+
+    wf_template = Path("templates/adopter/generic/holdout-gate.yml")
+    if wf_template.exists():
+        (wf_dir / "holdout-gate.yml").write_text(
+            wf_template.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    if Path("prices.yaml").exists() and not (target_dir / "prices.yaml").exists():
+        (target_dir / "prices.yaml").write_text(
+            Path("prices.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    console.print(f"[green]Initialized Holdout scaffold in {target_dir}[/green]")
+
+
+@app.command()
+def run(
+    suite: str = typer.Option(
+        "extraction", help="Suite name: extraction|rag|agent|indiafinbench|starter"
+    ),
+    dataset: Path | None = typer.Option(None, help="Path to C2 JSONL dataset"),
+    epochs: int = typer.Option(1, help="Number of epochs per sample"),
+    model: str = typer.Option("offline-fixture", help="Inspect model or 'offline-fixture'"),
+    results_root: Path = typer.Option(Path("results"), help="Output root for C2 results"),
+    scorer_kind: str = typer.Option(
+        "normalized", help="normalized|exact|fuzzy|recall|c4|indiafinbench_strict"
+    ),
+) -> None:
+    """Run an Inspect AI evaluation suite and emit C2 results.json + samples.jsonl."""
+    from holdout.runner.inspect_adapter import fixture_prediction_solver, run_suite_with_inspect
+    from holdout.scorers.c4_trajectory import c4_trajectory_scorer
+    from holdout.scorers.deterministic import (
+        clause_recall_at_k,
+        exact_match_scorer,
+        fuzzy_match_scorer,
+        normalized_regulatory_scorer,
+    )
+
+    ds_path = dataset or Path(f"suites/{suite}/cases.jsonl")
+    if not ds_path.exists():
+        raise typer.BadParameter(f"Dataset not found: {ds_path}")
+
+    scorer_map = {
+        "normalized": normalized_regulatory_scorer(),
+        "exact": exact_match_scorer(),
+        "fuzzy": fuzzy_match_scorer(),
+        "recall": clause_recall_at_k(k=5),
+        "c4": c4_trajectory_scorer(),
+    }
+    if scorer_kind not in scorer_map:
+        raise typer.BadParameter(f"Unknown scorer_kind '{scorer_kind}'")
+
+    use_mock = model == "offline-fixture"
+    inspect_model = "mockllm/model" if use_mock else model
+    solver_impl = fixture_prediction_solver() if use_mock else None
+    suite_kind = "agent" if suite == "agent" else "offline"
+
+    run_res, _, out_dir = run_suite_with_inspect(
+        suite=suite,
+        suite_kind=suite_kind,
+        dataset_path=ds_path,
+        dataset_version="1.0.0",
+        scorers=scorer_map[scorer_kind],
+        solver_impl=solver_impl,
+        model=inspect_model,
+        model_aliases={"default": "deterministic-baseline" if use_mock else model},
+        epochs=epochs,
+        results_root=results_root,
+    )
+    console.print(f"[green]Suite '{suite}' completed -> {out_dir}[/green]")
+    for m in run_res.metrics:
+        console.print(f"  {m.name}: {m.value:.4f} [{m.ci_low:.4f}, {m.ci_high:.4f}] (n={m.n})")
+
+
+@app.command()
+def results(
+    results_json: Path = typer.Argument(..., help="Path to C2 results.json"),
+) -> None:
+    """Display metrics and calibration references from a C2 results.json artifact."""
+    run = RunResults.model_validate_json(results_json.read_text(encoding="utf-8"))
+    console.print(
+        f"[bold]{run.suite}[/bold] ({run.suite_kind}) v{run.dataset_version} @ {run.commit_sha}"
+    )
+    for m in run.metrics:
+        cal_txt = (
+            f" | cal={m.calibration_ref.calibration_id} kappa={m.calibration_ref.kappa:.3f}"
+            if m.calibration_ref
+            else ""
+        )
+        console.print(
+            f"- {m.name} [{m.role}]: {m.value:.4f} [{m.ci_low:.4f}, {m.ci_high:.4f}] n={m.n}{cal_txt}"
+        )
+
+
+@app.command()
+def gate(
+    config: Path = typer.Option(Path("holdout.toml"), help="Path to holdout.toml"),
+    base_dir: Path = typer.Option(..., help="Directory holding base results.json + samples.jsonl"),
+    head_dir: Path = typer.Option(..., help="Directory holding head results.json + samples.jsonl"),
+    base_ref: str | None = typer.Option(
+        None, help="Git ref to read holdout.toml safely from base branch"
+    ),
+    summary_file: Path | None = typer.Option(
+        None, help="Optional Markdown file (e.g. $GITHUB_STEP_SUMMARY)"
+    ),
+    calibration_dir: Path | None = typer.Option(
+        Path("calibration/records"), help="Calibration records dir"
+    ),
+) -> None:
+    """Run paired one-sided 5% regression gate and exit 0 (pass), 1 (block), or 2 (incomparable)."""
+    gate_cfg = load_base_gate_config(config, base_ref=base_ref)
+    base_res = RunResults.model_validate_json(
+        (base_dir / "results.json").read_text(encoding="utf-8")
+    )
+    head_res = RunResults.model_validate_json(
+        (head_dir / "results.json").read_text(encoding="utf-8")
+    )
+    base_samples = _load_samples(base_dir / "samples.jsonl")
+    head_samples = _load_samples(head_dir / "samples.jsonl")
+
+    report = evaluate_gate(
+        config=gate_cfg,
+        base_results=base_res,
+        base_samples=base_samples,
+        head_results=head_res,
+        head_samples=head_samples,
+        calibration_dir=calibration_dir,
+    )
+    md = render_gate_markdown(report, suite=gate_cfg.suite.name)
+    console.print(md)
+    if summary_file is not None:
+        summary_file.parent.mkdir(parents=True, exist_ok=True)
+        with summary_file.open("a", encoding="utf-8") as fh:
+            fh.write(md + "\n")
+    sys.exit(report.exit_code)
+
+
+@label_app.command("interactive")
+def label_interactive(
+    items_path: Path = typer.Option(
+        Path("calibration/items_test.jsonl"), help="Calibration items JSONL"
+    ),
+    out_path: Path = typer.Option(Path("calibration/labels.jsonl"), help="Output labels JSONL"),
+    rater_id: RaterId = typer.Option("r1", help="r1 | r1_washout | r2"),
+    dimension: Dimension = typer.Option("correctness", help="correctness | groundedness"),
+    sitting_id: str = typer.Option("sitting-1", help="Sitting identifier"),
+    limit: int = typer.Option(50, help="Max unlabeled items to label in this sitting"),
+    seed: int = typer.Option(42, help="Shuffle seed"),
+) -> None:
+    """Interactive blind randomized terminal labeling UI (hides prior labels and hints)."""
+    import random
+    from datetime import UTC, datetime
+
+    items = [it for it in load_calibration_items(items_path) if it.dimension == dimension]
+    existing = load_human_labels(out_path)
+    done_ids = {r.item_id for r in existing if r.rater_id == rater_id and r.dimension == dimension}
+    remaining = [it for it in items if it.item_id not in done_ids]
+    rng = random.Random(f"{rater_id}:{sitting_id}:{seed}")
+    rng.shuffle(remaining)
+    batch = remaining[:limit]
+
+    console.print(
+        f"[bold]Blind Labeling[/bold]: rater={rater_id}, dim={dimension}, remaining={len(remaining)}, batch={len(batch)}"
+    )
+    for idx, item in enumerate(batch, start=1):
+        console.print(f"\n--- [{idx}/{len(batch)}] Item {item.item_id} ---")
+        console.print(f"[cyan]Question:[/cyan] {item.question}")
+        console.print(f"[cyan]Context:[/cyan] {item.context}")
+        console.print(f"[cyan]Reference:[/cyan] {item.reference_answer}")
+        console.print(f"[yellow]Candidate:[/yellow] {item.candidate_answer}")
+        choice = Prompt.ask("Verdict", choices=["pass", "fail", "unknown", "quit"], default="pass")
+        if choice == "quit":
+            break
+        note = Prompt.ask("Short note (optional)", default="")
+        verdict_val: Verdict = choice  # type: ignore[assignment]
+        rec = HumanLabelRecord(
+            item_id=item.item_id,
+            cluster_id=item.cluster_id,
+            rater_id=rater_id,
+            dimension=dimension,
+            verdict=verdict_val,
+            rubric_version="2025-10-01-v1",
+            label_set_version="1.0.0",
+            sitting_id=sitting_id,
+            labeled_at=datetime.now(UTC),
+            note=note,
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        with out_path.open("a", encoding="utf-8") as fh:
+            fh.write(rec.model_dump_json() + "\n")
+
+
+@label_app.command("export-csv")
+def label_export_csv(
+    items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
+    out_csv: Path = typer.Option(Path("calibration/sitting_blind.csv")),
+    rater_id: RaterId = typer.Option("r1"),
+    seed: int = typer.Option(42),
+    limit: int | None = typer.Option(None),
+) -> None:
+    """Export shuffled blind items to CSV for offline sitting."""
+    items = load_calibration_items(items_path)
+    export_blind_csv(items, out_csv, rater_id=rater_id, seed=seed, limit=limit)
+    console.print(f"[green]Exported blind CSV -> {out_csv}[/green]")
+
+
+@label_app.command("import-csv")
+def label_import_csv(
+    csv_path: Path = typer.Argument(...),
+    out_jsonl: Path = typer.Option(Path("calibration/labels.jsonl")),
+    rater_id: RaterId = typer.Option("r1"),
+    sitting_id: str = typer.Option("csv-import"),
+) -> None:
+    """Import completed blind CSV labels into HumanLabelRecord JSONL."""
+    imported = import_labeled_csv(csv_path, out_jsonl, rater_id=rater_id, sitting_id=sitting_id)
+    console.print(f"[green]Imported {len(imported)} labels -> {out_jsonl}[/green]")
+
+
+@app.command()
+def calibrate(
+    labels_path: Path = typer.Option(Path("calibration/labels.jsonl")),
+    verdicts_path: Path = typer.Option(Path("calibration/verdicts.jsonl")),
+    items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
+    rater2_path: Path = typer.Option(Path("calibration/rater2.jsonl")),
+    judge_alias: str = typer.Option("judge"),
+    dimension: Dimension = typer.Option("correctness"),
+    calibration_id: str | None = typer.Option(None),
+    out_dir: Path = typer.Option(Path("calibration/records")),
+    report_md: Path = typer.Option(Path("docs/calibration-report.md")),
+    live: bool = typer.Option(False, help="Run live free-tier judge verdicts first"),
+) -> None:
+    """Compute human-to-human kappa (first when present), judge kappa, TPR/TNR, and bias metrics."""
+    if live:
+        items = load_calibration_items(items_path)
+        run_live_judge_calibration(
+            items,
+            judge_alias=judge_alias,
+            dimension=dimension,
+            out_verdicts_path=verdicts_path,
+        )
+
+    labels = load_human_labels(labels_path)
+    verdicts = load_judge_verdicts(verdicts_path)
+    r2_labels = load_human_labels(rater2_path) if rater2_path.exists() else None
+    if not labels or not verdicts:
+        console.print(
+            "[yellow]No human labels or judge verdicts present yet. "
+            "Run `holdout label` and `make calibrate LIVE=1` once API keys and labels are ready.[/yellow]"
+        )
+        return
+
+    cal_id = calibration_id or f"{judge_alias}-{dimension}-v1"
+    dossier = compute_calibration_dossier(
+        calibration_id=cal_id,
+        dimension=dimension,
+        judge_alias=judge_alias,
+        human_labels=labels,
+        judge_verdicts=verdicts,
+        rater2_labels=r2_labels,
+    )
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_file = out_dir / f"{cal_id}.json"
+    out_file.write_text(dossier.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    all_records = [
+        JudgeCalibrationRecord.model_validate_json(p.read_text(encoding="utf-8"))
+        for p in sorted(out_dir.glob("*.json"))
+    ]
+    report_md.parent.mkdir(parents=True, exist_ok=True)
+    report_md.write_text(render_calibration_markdown(all_records), encoding="utf-8")
+
+    if dossier.human_inter_rater_kappa:
+        h = dossier.human_inter_rater_kappa
+        console.print(
+            f"[bold]Human-to-Human Kappa (n={h.n}):[/bold] {h.value:.4f} [{h.ci_low:.4f}, {h.ci_high:.4f}]"
+        )
+    console.print(
+        f"[green]Judge {cal_id}[/green]: kappa={dossier.kappa.value:.4f} "
+        f"[LB {dossier.kappa.ci_low:.4f}], TPR={dossier.tpr:.3f}, TNR={dossier.tnr:.3f}"
+    )
+
+
+@app.command()
+def power(
+    calibration_file: Path | None = typer.Option(None, help="Optional JudgeCalibrationRecord JSON"),
+    n: int = typer.Option(300, help="Headline suite size"),
+    epochs: int = typer.Option(3, help="Epochs per case"),
+    drop_points: float = typer.Option(5.0, help="Seeded regression in percentage points"),
+    trials: int = typer.Option(10000, help="Monte Carlo simulation trials"),
+    epoch_flip_prob: float = typer.Option(0.08, help="Stochastic single-epoch flip rate"),
+    results_root: Path = typer.Option(Path("results"), help="Output directory"),
+    report_md: Path = typer.Option(Path("docs/power-study.md")),
+) -> None:
+    """Run 10,000-trial Monte Carlo power & whole-gate false-alarm simulation + MDE table."""
+    from dataclasses import asdict
+    from datetime import UTC, datetime
+
+    if calibration_file and calibration_file.exists():
+        cal = JudgeCalibrationRecord.model_validate_json(
+            calibration_file.read_text(encoding="utf-8")
+        )
+        profile = noise_profile_from_calibration(
+            cal, epoch_flip_prob=epoch_flip_prob, n_gated_metrics=1
+        )
+    else:
+        profile = NoiseProfile(
+            name="calibrated-judge-target-profile",
+            base_true_pass_rate=0.82,
+            judge_tpr=0.92,
+            judge_tnr=0.90,
+            epoch_flip_prob=epoch_flip_prob,
+            n_gated_metrics=1,
+        )
+
+    study = run_power_simulation(
+        profile,
+        headline_n=n,
+        headline_epochs=epochs,
+        drop_points=drop_points,
+        n_trials=trials,
+    )
+    hl = study.headline_cell
+    commit_sha = current_git_sha()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d")
+    out_dir = results_root / "power" / f"{stamp}-{commit_sha[:7]}"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_json = out_dir / "power_study.json"
+    out_json.write_text(
+        json.dumps(
+            {
+                "profile": asdict(study.profile),
+                "headline_cell": asdict(hl),
+                "mde_table": [asdict(c) for c in study.mde_table],
+                "commit_sha": commit_sha,
+            },
+            indent=2,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    lines = [
+        "# Statistical Power & MDE Study",
+        "",
+        f"- **Noise Profile:** `{study.profile.name}` (TPR={study.profile.judge_tpr:.2f}, "
+        f"TNR={study.profile.judge_tnr:.2f}, epoch flip={study.profile.epoch_flip_prob:.2f}, "
+        f"Holm metrics={study.profile.n_gated_metrics})",
+        f"- **Headline Cell (n={hl.n}, epochs={hl.epochs}, drop={hl.drop_points:.1f} pts, trials={hl.n_trials}):**",
+        f"  - **Detection Power:** {hl.power * 100:.2f}% [95% Wilson CI: {hl.power_ci_low * 100:.2f}%, {hl.power_ci_high * 100:.2f}%]",
+        f"  - **Whole-Gate A/A False Alarms:** {hl.false_alarm_rate * 100:.2f}% [95% Wilson CI: {hl.false_alarm_ci_low * 100:.2f}%, {hl.false_alarm_ci_high * 100:.2f}%]",
+        f"  - **Analytical MDE80:** {hl.analytical_mde_80_points:.2f} pts",
+        "",
+        "## MDE & Power Sweep Table",
+        "",
+        "| Suite Size (n) | Epochs | Power (%) | A/A False Alarms (%) | MDE80 (pts) |",
+        "|---:|---:|---:|---:|---:|",
+    ]
+    for row in study.mde_table:
+        lines.append(
+            f"| {row.n} | {row.epochs} | {row.power * 100:.1f}% | {row.false_alarm_rate * 100:.2f}% | {row.analytical_mde_80_points:.2f} |"
+        )
+    lines.append("")
+    report_md.parent.mkdir(parents=True, exist_ok=True)
+    report_md.write_text("\n".join(lines), encoding="utf-8")
+
+    console.print(
+        f"[green]Power Study[/green]: power={hl.power * 100:.2f}%, "
+        f"FA={hl.false_alarm_rate * 100:.2f}%, MDE80={hl.analytical_mde_80_points:.2f} pts -> {out_json}"
+    )
+
+
+
+@app.command()
+def online(
+    feedback_path: Path = typer.Option(Path("suites/online/feedback.jsonl")),
+    candidate_out: Path = typer.Option(Path("suites/online/candidate_cases.jsonl")),
+    results_root: Path = typer.Option(Path("results")),
+) -> None:
+    """Batch score FeedbackRecords and queue negative ratings as candidate cases."""
+    run_res, _, promoted, out_dir = promote_feedback_batch(
+        feedback_path=feedback_path,
+        candidate_cases_path=candidate_out,
+        results_root=results_root,
+    )
+    console.print(
+        f"[green]Online batch complete[/green]: processed={len(run_res.processed_feedback_ids or [])}, "
+        f"promoted={len(promoted)} -> {out_dir}"
+    )
+
+
+
+@export_app.command("promptfoo")
+def export_promptfoo(
+    dataset: Path = typer.Option(Path("suites/rag/cases.jsonl")),
+    suite_name: str = typer.Option("rag"),
+    out_yaml: Path = typer.Option(Path("suites/rag/promptfooconfig.yaml")),
+    use_llm_rubric: bool = typer.Option(False),
+) -> None:
+    """Export a Contract C2 JSONL suite deterministically to promptfoo YAML."""
+    cases = load_c2_cases(dataset)
+    models_cfg = (
+        ModelsConfig.from_yaml_path("models.yaml") if Path("models.yaml").exists() else None
+    )
+    export_cases_to_promptfoo(
+        cases,
+        suite_name=suite_name,
+        models_config=models_cfg,
+        use_llm_rubric=use_llm_rubric,
+        output_path=out_yaml,
+    )
+    console.print(f"[green]Exported {len(cases)} cases -> {out_yaml}[/green]")

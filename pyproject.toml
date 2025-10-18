@@ -41,6 +41,9 @@ dependencies = [
   "typer>=0.16.0,<1.0.0",
 ]
 
+[project.scripts]
+holdout = "holdout.cli:app"
+
 [dependency-groups]
 dev = [
   "hypothesis>=6.135.0,<7.0.0",
