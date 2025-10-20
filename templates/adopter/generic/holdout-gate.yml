@@ -1,0 +1,30 @@
+name: Holdout Gate
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions: {}
+
+jobs:
+  eval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Holdout regression gate
+        uses: bhaskarjha-dev/holdout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          config: "holdout.toml"
+          base-dir: "results/base"
+          head-dir: "results/head"
+          base-ref: "origin/main"

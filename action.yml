@@ -1,0 +1,64 @@
+name: "Holdout Eval Gate"
+description: "Run Inspect AI evaluation suites and gate pull requests via paired statistical regression tests."
+
+inputs:
+  config:
+    description: "Path to holdout.toml"
+    required: false
+    default: "holdout.toml"
+  base-dir:
+    description: "Directory containing baseline results.json and samples.jsonl"
+    required: true
+  head-dir:
+    description: "Directory containing head results.json and samples.jsonl"
+    required: true
+  base-ref:
+    description: "Base git ref to load holdout.toml safely from"
+    required: false
+    default: ""
+  calibration-dir:
+    description: "Directory holding JudgeCalibrationRecord JSON files"
+    required: false
+    default: "calibration/records"
+  python-version:
+    description: "Python version for uv setup"
+    required: false
+    default: "3.13"
+
+outputs:
+  exit-code:
+    description: "Gate decision exit code (0=pass/warn, 1=block, 2=incomparable)"
+    value: ${{ steps.run-gate.outputs.exit_code }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Set up uv
+      uses: astral-sh/setup-uv@v6
+      with:
+        python-version: ${{ inputs.python-version }}
+        enable-cache: true
+
+    - name: Install locked dependencies
+      shell: bash
+      run: uv sync --no-dev
+
+    - name: Check relevant file changes and evaluate gate
+      id: run-gate
+      shell: bash
+      env:
+        INPUT_CONFIG: ${{ inputs.config }}
+        INPUT_BASE_DIR: ${{ inputs.base-dir }}
+        INPUT_HEAD_DIR: ${{ inputs.head-dir }}
+        INPUT_BASE_REF: ${{ inputs.base-ref }}
+        INPUT_CAL_DIR: ${{ inputs.calibration-dir }}
+      run: |
+        set +e
+        ARGS=(--config "$INPUT_CONFIG" --base-dir "$INPUT_BASE_DIR" --head-dir "$INPUT_HEAD_DIR" --calibration-dir "$INPUT_CAL_DIR" --summary-file "$GITHUB_STEP_SUMMARY")
+        if [ -n "$INPUT_BASE_REF" ]; then
+          ARGS+=(--base-ref "$INPUT_BASE_REF")
+        fi
+        uv run --no-sync holdout gate "${ARGS[@]}"
+        CODE=$?
+        echo "exit_code=$CODE" >> "$GITHUB_OUTPUT"
+        exit "$CODE"
