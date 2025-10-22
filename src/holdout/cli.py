@@ -21,6 +21,7 @@ from holdout.calibrate.calibration import (
     render_calibration_markdown,
     run_live_judge_calibration,
 )
+from holdout.evidence.generator import generate_evidence_report
 from holdout.exporters.promptfoo import export_cases_to_promptfoo
 from holdout.gate.engine import evaluate_gate, load_base_gate_config, render_gate_markdown
 from holdout.online.batch import promote_feedback_batch
@@ -547,3 +548,13 @@ def export_promptfoo(
         output_path=out_yaml,
     )
     console.print(f"[green]Exported {len(cases)} cases -> {out_yaml}[/green]")
+
+
+@app.command()
+def evidence(
+    readme: Path = typer.Option(Path("README.md")),
+    out_json: Path = typer.Option(Path("evidence.json")),
+) -> None:
+    """Generate Contract C8 evidence.json and update README.md evidence table."""
+    report = generate_evidence_report(out_json=out_json, readme_path=readme)
+    console.print(f"[green]Generated {len(report.rows)} evidence rows -> {out_json}[/green]")

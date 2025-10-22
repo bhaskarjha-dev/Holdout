@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import jsonschema
@@ -27,12 +27,14 @@ from holdout.schemas.c2 import (
     SampleResult,
     VerbosityBiasReport,
 )
+from holdout.schemas.c8 import EvidenceReport, EvidenceRow
+from holdout.schemas.consumed import PricesTable
 from holdout.schemas.export_json_schemas import export_all_schemas
 
 
 def test_export_and_validate_json_schemas(tmp_path: Path) -> None:
     written = export_all_schemas(tmp_path)
-    assert len(written) == 8
+    assert len(written) == 9
     c2_case_schema = json.loads((tmp_path / "c2" / "case-record.schema.json").read_text())
     assert c2_case_schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
 
@@ -122,6 +124,39 @@ def test_calibration_disagreement_sum_must_match_fp_fn() -> None:
             injection_probe=InjectionProbeReport(n=20, flips=0),
         )
 
+
+def test_prices_yaml_and_c8_schema_roundtrip(tmp_path: Path) -> None:
+    prices = PricesTable.from_yaml_path("prices.yaml")
+    usd, inr = prices.compute_cost("gemini-2.5-flash", input_tokens=1_000_000, output_tokens=0)
+    assert usd == pytest.approx(0.30)
+    assert inr == pytest.approx(0.30 * prices.usd_to_inr)
+
+    export_all_schemas(tmp_path)
+    c8_schema = json.loads((tmp_path / "c8" / "evidence.schema.json").read_text())
+    report = EvidenceReport(
+        generated_at=datetime.now(UTC),
+        commit_sha="abc1234",
+        rows=[
+            EvidenceRow(
+                id="sample-row",
+                claim="Sample claim",
+                kind="count",
+                metric="acc",
+                value="0.90",
+                n=40,
+                method="exact",
+                level="v0",
+                command="make check",
+                repro_minutes=0.2,
+                repro_cost_inr=0.0,
+                date=date.today().isoformat(),
+                commit="abc1234",
+                model_or_hardware="Local CPU",
+                results_path="results/test.json",
+            )
+        ],
+    )
+    jsonschema.validate(instance=report.model_dump(mode="json"), schema=c8_schema)
 
 
 @given(

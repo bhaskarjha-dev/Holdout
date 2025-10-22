@@ -31,6 +31,7 @@ from holdout.schemas.c2 import (
     UxTimings,
     VerbosityBiasReport,
 )
+from holdout.schemas.c8 import EvidenceKind, EvidenceLevel, EvidenceReport, EvidenceRow
 from holdout.schemas.consumed import (
     ApprovalDecidedPayload,
     ApprovalPreview,
@@ -71,6 +72,10 @@ __all__ = [
     "ConfusionMatrix",
     "DatasetCard",
     "DatasetCounts",
+    "EvidenceKind",
+    "EvidenceLevel",
+    "EvidenceReport",
+    "EvidenceRow",
     "FeedbackReason",
     "FeedbackRecord",
     "GateConfig",

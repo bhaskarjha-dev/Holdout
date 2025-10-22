@@ -1,4 +1,4 @@
-"""Export Draft 2020-12 JSON Schemas for Contract C2."""
+"""Export Draft 2020-12 JSON Schemas for Contract C2 and Contract C8."""
 
 from __future__ import annotations
 
@@ -15,10 +15,11 @@ from holdout.schemas.c2 import (
     RunResults,
     SampleResult,
 )
+from holdout.schemas.c8 import EvidenceReport
 
 
 def export_all_schemas(contracts_dir: Path) -> list[Path]:
-    """Generate canonical Draft 2020-12 JSON Schema files under contracts/c2."""
+    """Generate canonical Draft 2020-12 JSON Schema files under contracts/c2 and contracts/c8."""
     written: list[Path] = []
     c2_models = {
         "case-record.schema.json": CaseRecord,
@@ -38,6 +39,14 @@ def export_all_schemas(contracts_dir: Path) -> list[Path]:
         out_path = c2_dir / filename
         out_path.write_text(json.dumps(schema, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         written.append(out_path)
+
+    c8_dir = contracts_dir / "c8"
+    c8_dir.mkdir(parents=True, exist_ok=True)
+    c8_schema = EvidenceReport.model_json_schema()
+    c8_schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
+    c8_path = c8_dir / "evidence.schema.json"
+    c8_path.write_text(json.dumps(c8_schema, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    written.append(c8_path)
     return written
 
 
