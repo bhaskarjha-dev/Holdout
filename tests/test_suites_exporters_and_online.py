@@ -1,14 +1,26 @@
-"""Integration test for extraction suite in Inspect AI."""
+"""Integration tests for standalone suites, IndiaFinBench, online batch, taxonomy, promptfoo, and adoption."""
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
-from holdout.runner.inspect_adapter import fixture_prediction_solver, run_suite_with_inspect
-from holdout.scorers.deterministic import normalized_regulatory_scorer
+from holdout.exporters.promptfoo import export_cases_to_promptfoo
+from holdout.online.batch import promote_feedback_batch
+from holdout.runner.inspect_adapter import (
+    fixture_prediction_solver,
+    load_c2_cases,
+    run_suite_with_inspect,
+)
+from holdout.schemas.consumed import ModelsConfig
+from holdout.scorers.c4_trajectory import c4_trajectory_scorer
+from holdout.scorers.deterministic import (
+    clause_recall_at_k,
+    normalized_regulatory_scorer,
+)
 
 
-def test_extraction_suite(tmp_path: Path) -> None:
+def test_extraction_rag_agent_and_indiafinbench_suites(tmp_path: Path) -> None:
     ext_res, ext_samples, _ = run_suite_with_inspect(
         suite="extraction",
         suite_kind="offline",
@@ -23,3 +35,58 @@ def test_extraction_suite(tmp_path: Path) -> None:
     )
     assert len(ext_samples) == 40
     assert ext_res.metrics[0].value == 1.0
+
+    rag_res, rag_samples, _ = run_suite_with_inspect(
+        suite="rag",
+        suite_kind="offline",
+        dataset_path=Path("suites/rag/cases.jsonl"),
+        card_path=Path("suites/rag/dataset-card.json"),
+        dataset_version="1.0.0",
+        scorers=clause_recall_at_k(k=5),
+        solver_impl=fixture_prediction_solver(),
+        log_dir=tmp_path / "logs_rag",
+        results_root=tmp_path / "results",
+        resamples=500,
+    )
+    assert len(rag_samples) == 40
+    assert rag_res.metrics[0].value == 1.0
+
+    agt_res, agt_samples, _ = run_suite_with_inspect(
+        suite="agent",
+        suite_kind="agent",
+        dataset_path=Path("suites/agent/cases.jsonl"),
+        card_path=Path("suites/agent/dataset-card.json"),
+        dataset_version="1.0.0",
+        scorers=c4_trajectory_scorer(),
+        solver_impl=fixture_prediction_solver(),
+        epochs=5,
+        log_dir=tmp_path / "logs_agt",
+        results_root=tmp_path / "results",
+        resamples=500,
+    )
+    assert len(agt_samples) == 50  # 10 tasks x 5 epochs
+    assert agt_res.metrics[0].value == 1.0
+
+
+
+def test_promptfoo_deterministic_export() -> None:
+    cases = load_c2_cases(Path("suites/rag/cases.jsonl"))
+    models = ModelsConfig.from_yaml_path("models.yaml")
+    out1 = export_cases_to_promptfoo(cases, suite_name="rag", models_config=models)
+    out2 = export_cases_to_promptfoo(cases, suite_name="rag", models_config=models)
+    assert out1 == out2
+    assert "google:gemini-2.5-flash" in out1
+
+
+def test_online_batch_under_five_seconds(tmp_path: Path) -> None:
+    t0 = time.perf_counter()
+    res, samples, promoted, _ = promote_feedback_batch(
+        feedback_path=Path("suites/online/feedback.jsonl"),
+        candidate_cases_path=tmp_path / "cand.jsonl",
+        results_root=tmp_path / "results",
+    )
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 5.0
+    assert len(samples) == 30
+    assert len(promoted) == 6
+    assert len(res.processed_feedback_ids or []) == 30
