@@ -43,6 +43,7 @@ from holdout.schemas.c2 import (
     Verdict,
 )
 from holdout.schemas.consumed import ModelsConfig
+from holdout.taxonomy.analyzer import analyze_taxonomy, render_taxonomy_markdown
 
 app = typer.Typer(name="holdout", no_args_is_help=True, add_completion=False)
 label_app = typer.Typer(name="label", help="Blind randomized human labeling workflows.")
@@ -507,6 +508,39 @@ def power(
         f"FA={hl.false_alarm_rate * 100:.2f}%, MDE80={hl.analytical_mde_80_points:.2f} pts -> {out_json}"
     )
 
+
+@app.command()
+def taxonomy(
+    codes_path: Path = typer.Option(Path("taxonomy/codes.jsonl")),
+    codebook_path: Path = typer.Option(Path("taxonomy/codebook.md")),
+    results_root: Path = typer.Option(Path("results")),
+    report_md: Path = typer.Option(Path("docs/failure-analysis.md")),
+) -> None:
+    """Validate coded failure traces, saturation curve, washout kappa, and trace:<id> links."""
+    from datetime import UTC, datetime
+
+    commit_sha = current_git_sha()
+    stamp = datetime.now(UTC).strftime("%Y-%m-%d")
+    out_json = results_root / "taxonomy" / f"{stamp}-{commit_sha[:7]}" / "taxonomy_summary.json"
+
+    suite_files = [
+        Path("suites/extraction/cases.jsonl"),
+        Path("suites/rag/cases.jsonl"),
+        Path("suites/agent/cases.jsonl"),
+    ]
+    summary = analyze_taxonomy(
+        codes_path=codes_path,
+        codebook_path=codebook_path,
+        suite_paths=suite_files,
+        out_summary_path=out_json,
+    )
+    report_md.parent.mkdir(parents=True, exist_ok=True)
+    report_md.write_text(render_taxonomy_markdown(summary), encoding="utf-8")
+    console.print(
+        f"[green]Taxonomy verified[/green]: {summary.total_traces} traces "
+        f"({summary.hand_annotated} hand), {summary.unique_classes} classes, "
+        f"{summary.seeded_cases_matched} seeded links -> {out_json}"
+    )
 
 
 @app.command()

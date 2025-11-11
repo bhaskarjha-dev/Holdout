@@ -18,6 +18,7 @@ from holdout.scorers.deterministic import (
     clause_recall_at_k,
     normalized_regulatory_scorer,
 )
+from holdout.taxonomy.analyzer import analyze_taxonomy
 
 
 def test_extraction_rag_agent_and_indiafinbench_suites(tmp_path: Path) -> None:
@@ -90,3 +91,23 @@ def test_online_batch_under_five_seconds(tmp_path: Path) -> None:
     assert len(samples) == 30
     assert len(promoted) == 6
     assert len(res.processed_feedback_ids or []) == 30
+
+
+def test_taxonomy_and_adoption_fixtures(tmp_path: Path) -> None:
+    summary = analyze_taxonomy(
+        codes_path=Path("taxonomy/codes.jsonl"),
+        codebook_path=Path("taxonomy/codebook.md"),
+        suite_paths=[
+            Path("suites/extraction/cases.jsonl"),
+            Path("suites/rag/cases.jsonl"),
+            Path("suites/agent/cases.jsonl"),
+        ],
+        out_summary_path=tmp_path / "tax.json",
+    )
+    assert summary.total_traces == 100
+    assert summary.hand_annotated >= 30
+    assert not summary.undefined_classes
+    assert not summary.unmatched_seeded_refs
+    assert summary.seeded_cases_matched == 10
+    assert summary.washout_n == 25 and summary.washout_kappa is not None
+
