@@ -67,6 +67,18 @@ def test_normalize_regulatory_text_idempotent(s: str) -> None:
 
 
 
+def test_long_contradictory_prose_not_matched_by_amount() -> None:
+    """Regression test for GB-002."""
+    pred = (
+        "No penalty applies to scheduled commercial banks even when capital shortfall "
+        "exceeds Rs. 50 lakh during the transition quarter under clause 4."
+    )
+    tgt = (
+        "Strict mandatory penalty applies whenever capital shortfall exceeds Rs. 50 lakh "
+        "during the quarterly filing period under clause 9."
+    )
+    assert not regulatory_match(pred, tgt)
+
 
 def test_deterministic_and_recall_scorers_in_inspect(tmp_path: Path) -> None:
     samples = [

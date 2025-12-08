@@ -236,14 +236,31 @@ def regulatory_match(
     if pred_amt is not None and tgt_amt is not None:
         if tgt_amt == 0:
             return pred_amt == 0
-        if abs(pred_amt - tgt_amt) / abs(tgt_amt) <= numeric_rel_tol:
+        # Ensure unit-only numeric match doesn't falsely pass long dissimilar prose
+        if (
+            abs(pred_amt - tgt_amt) / abs(tgt_amt) <= numeric_rel_tol
+            and len(prediction.split()) <= 12
+            and len(target.split()) <= 12
+        ):
             return True
 
     pred_date = parse_indian_date(prediction)
     tgt_date = parse_indian_date(target)
-    if pred_date is not None and tgt_date is not None and pred_date == tgt_date:
+    if (
+        pred_date is not None
+        and tgt_date is not None
+        and pred_date == tgt_date
+        and len(prediction.split()) <= 8
+        and len(target.split()) <= 8
+    ):
         return True
 
     pred_cids = extract_circular_ids(prediction)
     tgt_cids = extract_circular_ids(target)
-    return bool(pred_cids and tgt_cids and pred_cids == tgt_cids)
+    return bool(
+        pred_cids
+        and tgt_cids
+        and pred_cids == tgt_cids
+        and len(prediction.split()) <= 8
+        and len(target.split()) <= 8
+    )
