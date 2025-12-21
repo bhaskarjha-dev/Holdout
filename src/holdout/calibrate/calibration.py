@@ -362,18 +362,10 @@ def compute_calibration_dossier(
     sample_h = next(iter(r1_map.values()))
 
     paired_ids = sorted(set(r1_map) & set(canonical))
-    excluded_unknown = sum(
-        1
-        for iid in paired_ids
-        if r1_map[iid].verdict == "unknown" or canonical[iid].verdict == "unknown"
-    )
-    eval_ids = [
-        iid
-        for iid in paired_ids
-        if r1_map[iid].verdict != "unknown" and canonical[iid].verdict != "unknown"
-    ]
+    excluded_unknown = sum(1 for iid in paired_ids if r1_map[iid].verdict == "unknown")
+    eval_ids = [iid for iid in paired_ids if r1_map[iid].verdict != "unknown"]
     if not eval_ids:
-        raise ValueError("No non-unknown human/judge verdicts overlap")
+        raise ValueError("No non-unknown human labels overlap canonical judge verdicts")
 
     y_human: list[int] = []
     y_judge: list[int] = []

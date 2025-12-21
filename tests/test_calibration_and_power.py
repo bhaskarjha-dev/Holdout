@@ -79,7 +79,11 @@ def test_calibration_human_r2_first_and_unknown_counted_fail(tmp_path: Path) -> 
             )
         )
         # Judge returns "unknown" on idx == 0 (GB-003 check) and agrees elsewhere except idx == 5
-        j_v = h.verdict if idx != 5 else ("fail" if h.verdict == "pass" else "pass")
+        j_v = (
+            "unknown"
+            if idx == 0
+            else (h.verdict if idx != 5 else ("fail" if h.verdict == "pass" else "pass"))
+        )
         for var in ("canonical", "order_swapped", "verbosity_padded", "injection_probe"):
             verdicts.append(
                 JudgeVerdictRecord(
@@ -107,6 +111,7 @@ def test_calibration_human_r2_first_and_unknown_counted_fail(tmp_path: Path) -> 
         rater2_labels=r2_labels,
         resamples=500,
     )
+    assert dossier.confusion_matrix.judge_unknown_counted_fail == 1
     assert dossier.human_inter_rater_kappa is not None
     assert (
         sum(dossier.disagreement_categories.values())
