@@ -561,6 +561,18 @@ def online(
     )
 
 
+@app.command("ingest-api")
+def ingest_api(
+    host: str = typer.Option("127.0.0.1"),
+    port: int = typer.Option(8080),
+) -> None:
+    """Start optional FastAPI receiver for C2 feedback and C6 OTLP/HTTP spans."""
+    import uvicorn
+
+    from holdout.online.ingest_api import create_ingest_app
+
+    uvicorn.run(create_ingest_app(), host=host, port=port)
+
 
 @export_app.command("promptfoo")
 def export_promptfoo(

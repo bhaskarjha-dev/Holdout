@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi.testclient import TestClient
 
+from holdout.online.ingest_api import create_ingest_app
 from holdout.providers.router import ExactMatchCache, ModelRouter, TokenBucketLimiter
 from holdout.schemas.consumed import ModelsConfig, PricesTable
 from holdout.telemetry import (
@@ -167,3 +169,59 @@ def test_router_exact_cache_fallback_and_limiter(
         )
         is None
     )
+
+
+def test_ingest_api_endpoints(tmp_path: Path) -> None:
+    app = create_ingest_app(
+        feedback_log=tmp_path / "fb.jsonl",
+        trace_log=tmp_path / "otel.jsonl",
+    )
+    client = TestClient(app)
+    assert client.get("/healthz").status_code == 200
+    assert client.get("/readyz").status_code == 200
+
+    fb_res = client.post(
+        "/v1/feedback",
+        json={
+            "record_id": "fb-99",
+            "run_id": "run-1",
+            "seq": 1,
+            "trace_id": "tr-99",
+            "tenant_id": "tenant_a",
+            "suite_target": "citeright",
+            "rating": "down",
+            "reason": "wrong_span",
+            "created_at": "2026-11-28T00:00:00Z",
+        },
+    )
+    assert fb_res.status_code == 202
+    assert (tmp_path / "fb.jsonl").exists()
+
+    otel_res = client.post(
+        "/v1/otel",
+        json={
+            "resourceSpans": [
+                {
+                    "scopeSpans": [
+                        {
+                            "spans": [
+                                {
+                                    "traceId": "t1",
+                                    "spanId": "s1",
+                                    "name": "chat",
+                                    "attributes": [
+                                        {
+                                            "key": "gen_ai.provider.name",
+                                            "value": {"stringValue": "gemini"},
+                                        },
+                                    ],
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        },
+    )
+    assert otel_res.status_code == 202
+    assert otel_res.json()["ingested_spans"] == 1
