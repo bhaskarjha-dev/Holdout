@@ -33,8 +33,8 @@ def _make_run(
         dataset_version=dataset_version,
         dataset_sha256=dataset_sha256,
         commit_sha="abc1234",
-        timestamp=ts or datetime(2025, 10, 12, 0, 0, tzinfo=UTC),
-        inspect_version="0.3.140",
+        timestamp=ts or datetime(2026, 1, 27, 0, 0, tzinfo=UTC),
+        inspect_version="0.3.200",
         holdout_version="0.1.0",
         model_aliases={"default": model},
         metrics=metrics
@@ -143,7 +143,7 @@ is_judged = false
     ],
 )
 def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> None:
-    now = datetime(2025, 10, 12, 12, 0, tzinfo=UTC)
+    now = datetime(2026, 1, 27, 12, 0, tzinfo=UTC)
     cfg = GateConfig.from_toml_str(BASE_TOML.format(decision_test="sign_flip"))
     base_res = _make_run(ts=now)
     head_res = _make_run(ts=now + timedelta(hours=1))
@@ -203,19 +203,19 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
     elif scenario == "waiver_active_covers_drop":
         cfg = GateConfig.from_toml_str(
             BASE_TOML.format(decision_test="sign_flip")
-            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 12.0\nreason = "Intentional strictness"\nexpires_on = "2025-12-31"\n'
+            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 12.0\nreason = "Intentional strictness"\nexpires_on = "2026-12-31"\n'
         )
         head_s = _make_samples(100, acc_ones=80)
     elif scenario == "waiver_expired_blocks":
         cfg = GateConfig.from_toml_str(
             BASE_TOML.format(decision_test="sign_flip")
-            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 20.0\nreason = "Expired"\nexpires_on = "2025-10-01"\n'
+            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 20.0\nreason = "Expired"\nexpires_on = "2026-01-01"\n'
         )
         head_s = _make_samples(100, acc_ones=75)
     elif scenario == "waiver_insufficient_drop_cap_blocks":
         cfg = GateConfig.from_toml_str(
             BASE_TOML.format(decision_test="sign_flip")
-            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 5.0\nreason = "Small cap"\nexpires_on = "2025-12-31"\n'
+            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 5.0\nreason = "Small cap"\nexpires_on = "2026-12-31"\n'
         )
         head_s = _make_samples(100, acc_ones=75)
     elif scenario == "invariant_unapproved_write_blocks":
@@ -309,7 +309,7 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
         base_samples=base_s,
         head_results=head_res,
         head_samples=head_s,
-        today=date(2025, 10, 12),
+        today=date(2026, 1, 27),
     )
     assert report.exit_code == expected_exit, f"{scenario}: {report.reasons}"
     md = render_gate_markdown(report, suite="rag")
