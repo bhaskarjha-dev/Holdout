@@ -11,6 +11,7 @@ from rich.console import Console
 from rich.prompt import Prompt
 
 import holdout
+from holdout.adoption.checker import check_adoption
 from holdout.calibrate.calibration import (
     compute_calibration_dossier,
     export_blind_csv,
@@ -594,6 +595,24 @@ def export_promptfoo(
         output_path=out_yaml,
     )
     console.print(f"[green]Exported {len(cases)} cases -> {out_yaml}[/green]")
+
+
+@app.command()
+def adoption(
+    fixtures: bool = typer.Option(True, help="Verify offline templates/adopter fixtures"),
+    quickstart_seconds: float | None = typer.Option(None),
+    results_root: Path = typer.Option(Path("results")),
+) -> None:
+    """Verify hardened CI adoption across sibling templates or GitHub repos."""
+    items, out_path = check_adoption(
+        use_fixtures=fixtures,
+        quickstart_seconds=quickstart_seconds,
+        results_root=results_root,
+    )
+    passed = sum(1 for it in items if it.passed)
+    console.print(f"[green]Adoption verified[/green]: {passed}/{len(items)} -> {out_path}")
+    if passed < len(items):
+        raise typer.Exit(code=1)
 
 
 @app.command()
