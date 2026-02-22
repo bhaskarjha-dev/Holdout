@@ -1,0 +1,32 @@
+name: Dutybound Holdout Gate
+
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * *"
+
+permissions: {}
+
+jobs:
+  dutybound-eval-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Run Dutybound Holdout gate
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
+        uses: bhaskarjha-dev/holdout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          config: "holdout.toml"
+          base-dir: "results/dutybound/base"
+          head-dir: "results/dutybound/head"
+          base-ref: "origin/main"

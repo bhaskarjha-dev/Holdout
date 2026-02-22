@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from holdout.adoption.checker import check_adoption
 from holdout.exporters.promptfoo import export_cases_to_promptfoo
 from holdout.online.batch import promote_feedback_batch
 from holdout.runner.inspect_adapter import (
@@ -111,3 +112,5 @@ def test_taxonomy_and_adoption_fixtures(tmp_path: Path) -> None:
     assert summary.seeded_cases_matched == 10
     assert summary.washout_n == 25 and summary.washout_kappa is not None
 
+    items, _ = check_adoption(use_fixtures=True, results_root=tmp_path / "results")
+    assert len(items) == 3
