@@ -401,7 +401,7 @@ def run_suite_with_inspect(
     if prices_path.exists():
         prices = PricesTable.from_yaml_path(prices_path)
     else:
-        prices = PricesTable(as_of_date="2025-08-26", usd_to_inr=84.5, models={})
+        prices = PricesTable(as_of_date="2026-11-28", usd_to_inr=84.5, models={})
     commit_sha = current_git_sha()
 
     run_res, sample_rows = evallog_to_c2(
