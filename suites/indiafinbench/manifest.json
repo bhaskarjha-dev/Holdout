@@ -1,0 +1,16 @@
+{
+  "repo": "Rajveer-code/IndiaFinBench",
+  "revision": "716228cefa5d3282c01cc8f282f70d9325065751",
+  "total": 406,
+  "splits": {
+    "dev": 82,
+    "test": 324
+  },
+  "task_types": {
+    "regulatory_interpretation": 174,
+    "contradiction_detection": 62,
+    "numerical_reasoning": 92,
+    "temporal_reasoning": 78
+  },
+  "jsonl_sha256": "ab24b823e6fdafa93d0503cb09e6f94d7b025359e948ec8b4cda5d32c24dae78"
+}

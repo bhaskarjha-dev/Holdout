@@ -1,16 +1,20 @@
-"""Deterministic Inspect AI scorers and clause recall checks."""
+"""Deterministic Inspect AI scorers and Indian regulatory strict matchers."""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from inspect_ai.scorer import CORRECT, INCORRECT, Score, Scorer, Target, accuracy, mean, scorer
 from inspect_ai.solver import TaskState
 
 from holdout.normalizers.rbi_sebi import (
+    extract_circular_ids,
     fuzzy_similarity,
     normalize_regulatory_text,
+    parse_indian_date,
+    parse_inr_amount,
     regulatory_match,
 )
 
@@ -131,5 +135,81 @@ def clause_recall_at_k(*, k: int = 5) -> Scorer:
             answer=",".join(retrieved),
             explanation=f"Recall@{k}={hits}/{len(gold_clauses)}",
         )
+
+    return score
+
+
+def indiafinbench_strict_match(prediction: str, reference: str) -> tuple[bool, str]:
+    """Four-stage conservative string-matching pipeline aligned with IndiaFinBench.
+
+    Stage 1: Exact case/whitespace-folded normalized text equality.
+    Stage 2: Domain numeric/INR unit equivalence (lakh, crore, %, bps).
+    Stage 3: Canonical Indian date and RBI/SEBI circular identifier equality.
+    Stage 4: Exact short-span containment when reference is concise (<= 6 tokens) and
+             prediction does not contain explicit negation reversal.
+    """
+    pred_clean = normalize_regulatory_text(prediction)
+    ref_clean = normalize_regulatory_text(reference)
+    if not pred_clean or not ref_clean:
+        return False, "stage0:empty"
+
+    # Stage 1: Exact normalized string equality
+    if pred_clean == ref_clean:
+        return True, "stage1:exact_norm"
+
+    # Stage 2: Numeric + INR/percentage equivalence
+    pred_inr = parse_inr_amount(prediction)
+    ref_inr = parse_inr_amount(reference)
+    if pred_inr is not None and ref_inr is not None:
+        if ref_inr == 0.0:
+            if pred_inr == 0.0:
+                return True, "stage2:inr_zero"
+        elif abs(pred_inr - ref_inr) / abs(ref_inr) <= 1e-4:
+            return True, "stage2:inr_equiv"
+
+    pred_nums = re.findall(r"\b\d+(?:\.\d+)?%?\b", pred_clean)
+    ref_nums = re.findall(r"\b\d+(?:\.\d+)?%?\b", ref_clean)
+    if (
+        len(ref_nums) == 1
+        and len(pred_nums) == 1
+        and pred_nums[0] == ref_nums[0]
+        and len(ref_clean.split()) <= 5
+        and len(pred_clean.split()) <= 10
+    ):
+        return True, "stage2:single_num_match"
+
+    # Stage 3: Date & circular ID equivalence
+    pred_date = parse_indian_date(prediction)
+    ref_date = parse_indian_date(reference)
+    if pred_date is not None and ref_date is not None and pred_date == ref_date:
+        return True, "stage3:date_equiv"
+
+    pred_cids = extract_circular_ids(prediction)
+    ref_cids = extract_circular_ids(reference)
+    if ref_cids and pred_cids == ref_cids:
+        return True, "stage3:circular_id_equiv"
+
+    # Stage 4: Concise span containment
+    pred_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", pred_clean))
+    ref_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", ref_clean))
+    ref_tokens = ref_clean.split()
+    if len(ref_tokens) <= 6 and ref_clean in pred_clean and pred_neg == ref_neg:
+        return True, "stage4:span_containment"
+
+    return False, "stage4:strict_mismatch"
+
+
+@scorer(metrics=[accuracy()])
+def indiafinbench_strict_scorer() -> Scorer:
+    """Inspect AI Scorer applying the 4-stage strict IndiaFinBench scoring rule."""
+
+    async def score(state: TaskState, target: Target) -> Score:
+        pred = state.output.completion.strip()
+        cands = _target_candidates(target)
+        for cand in cands:
+            matched, stage = indiafinbench_strict_match(pred, cand)
+            if matched:
+                return Score(value=CORRECT, answer=pred, explanation=f"Strict match ({stage})")
+        return Score(value=INCORRECT, answer=pred, explanation="Strict 4-stage mismatch")
 
     return score

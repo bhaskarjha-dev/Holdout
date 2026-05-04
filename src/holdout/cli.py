@@ -174,8 +174,10 @@ def run(
         clause_recall_at_k,
         exact_match_scorer,
         fuzzy_match_scorer,
+        indiafinbench_strict_scorer,
         normalized_regulatory_scorer,
     )
+    from holdout.suites.indiafinbench import extractive_baseline_solver
 
     ds_path = dataset or Path(f"suites/{suite}/cases.jsonl")
     if not ds_path.exists():
@@ -187,13 +189,18 @@ def run(
         "fuzzy": fuzzy_match_scorer(),
         "recall": clause_recall_at_k(k=5),
         "c4": c4_trajectory_scorer(),
+        "indiafinbench_strict": indiafinbench_strict_scorer(),
     }
     if scorer_kind not in scorer_map:
         raise typer.BadParameter(f"Unknown scorer_kind '{scorer_kind}'")
 
     use_mock = model == "offline-fixture"
     inspect_model = "mockllm/model" if use_mock else model
-    solver_impl = fixture_prediction_solver() if use_mock else None
+    solver_impl = (
+        extractive_baseline_solver()
+        if (use_mock and suite == "indiafinbench")
+        else (fixture_prediction_solver() if use_mock else None)
+    )
     suite_kind = "agent" if suite == "agent" else "offline"
 
     run_res, _, out_dir = run_suite_with_inspect(
