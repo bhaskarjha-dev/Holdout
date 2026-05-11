@@ -2,6 +2,14 @@
 
 > Every defect discovered in deterministic graders, normalisers, or judge scoring pipelines, how it was caught, and the regression test preventing recurrence.
 
+## GB-001: Stage-4 span containment and Stage-2 numeric rules matched negated predictions
+
+- **Component:** `src/holdout/scorers/deterministic.py` (`indiafinbench_strict_match`)
+- **Discovery method:** Edge-case adversarial test comparing negated answers against concise reference targets.
+- **Defect:** When the reference target was a short phrase (`<= 6` tokens, e.g., `"15 days"`), Stage-2 single-number matching and Stage-4 substring containment matched `"No, it is not 15 days"` as `CORRECT` because Stage 2 executed before Stage 4's negation check.
+- **Fix:** Moved the leading negation-reversal guard (`no`, `not`, `never`, `false`, `neither`) ahead of Stages 2, 3, and 4 so negated predictions never short-circuit to `CORRECT` against positive references.
+- **Regression test:** `tests/test_normalizers_and_scorers.py::test_indiafinbench_negation_not_matched`
+
 ## GB-002: Numeric INR equivalence over-matched across unrelated multi-sentence prose
 
 - **Component:** `src/holdout/normalizers/rbi_sebi.py` (`regulatory_match`)

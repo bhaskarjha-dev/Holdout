@@ -43,6 +43,7 @@ from holdout.scorers.calibrated_judge import (
 from holdout.scorers.deterministic import (
     clause_recall_at_k,
     exact_match_scorer,
+    indiafinbench_strict_match,
     normalized_regulatory_scorer,
 )
 
@@ -65,6 +66,11 @@ def test_normalize_regulatory_text_idempotent(s: str) -> None:
     twice = normalize_regulatory_text(once)
     assert once == twice
 
+
+def test_indiafinbench_negation_not_matched() -> None:
+    """Regression test for GB-001."""
+    matched, _ = indiafinbench_strict_match("No, it is not 15 days", "15 days")
+    assert not matched
 
 
 def test_long_contradictory_prose_not_matched_by_amount() -> None:

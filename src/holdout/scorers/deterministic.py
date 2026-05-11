@@ -157,6 +157,12 @@ def indiafinbench_strict_match(prediction: str, reference: str) -> tuple[bool, s
     if pred_clean == ref_clean:
         return True, "stage1:exact_norm"
 
+    # Guard against leading negation reversal ("No, it is not 15 days" vs "15 days")
+    pred_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", pred_clean))
+    ref_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", ref_clean))
+    if pred_neg != ref_neg:
+        return False, "stage0:negation_reversal"
+
     # Stage 2: Numeric + INR/percentage equivalence
     pred_inr = parse_inr_amount(prediction)
     ref_inr = parse_inr_amount(reference)
@@ -190,10 +196,8 @@ def indiafinbench_strict_match(prediction: str, reference: str) -> tuple[bool, s
         return True, "stage3:circular_id_equiv"
 
     # Stage 4: Concise span containment
-    pred_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", pred_clean))
-    ref_neg = bool(re.search(r"^\s*(no|not|never|false|neither)\b", ref_clean))
     ref_tokens = ref_clean.split()
-    if len(ref_tokens) <= 6 and ref_clean in pred_clean and pred_neg == ref_neg:
+    if len(ref_tokens) <= 6 and ref_clean in pred_clean:
         return True, "stage4:span_containment"
 
     return False, "stage4:strict_mismatch"
