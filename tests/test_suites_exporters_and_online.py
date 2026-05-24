@@ -17,7 +17,12 @@ from holdout.schemas.consumed import ModelsConfig
 from holdout.scorers.c4_trajectory import c4_trajectory_scorer
 from holdout.scorers.deterministic import (
     clause_recall_at_k,
+    indiafinbench_strict_scorer,
     normalized_regulatory_scorer,
+)
+from holdout.suites.indiafinbench import (
+    extractive_baseline_solver,
+    spearman_rank_correlation,
 )
 from holdout.taxonomy.analyzer import analyze_taxonomy
 
@@ -69,6 +74,22 @@ def test_extraction_rag_agent_and_indiafinbench_suites(tmp_path: Path) -> None:
     assert len(agt_samples) == 50  # 10 tasks x 5 epochs
     assert agt_res.metrics[0].value == 1.0
 
+    ifb_res, ifb_samples, _ = run_suite_with_inspect(
+        suite="indiafinbench",
+        suite_kind="offline",
+        dataset_path=Path("suites/indiafinbench/smoke_cases.jsonl"),
+        dataset_version="1.0.0",
+        scorers=indiafinbench_strict_scorer(),
+        solver_impl=extractive_baseline_solver(),
+        log_dir=tmp_path / "logs_ifb",
+        results_root=tmp_path / "results",
+        resamples=500,
+    )
+    assert len(ifb_samples) == 12
+    assert 0.0 <= ifb_res.metrics[0].value <= 1.0
+
+    rho, _ = spearman_rank_correlation([0.85, 0.72, 0.65, 0.90], [0.70, 0.88, 0.80, 0.75])
+    assert -1.0 <= rho <= 1.0
 
 
 def test_promptfoo_deterministic_export() -> None:

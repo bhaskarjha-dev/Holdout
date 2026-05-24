@@ -17,6 +17,7 @@ from holdout.schemas.consumed import ModelsConfig, PricesTable
 from holdout.scorers.c4_trajectory import c4_trajectory_scorer
 from holdout.scorers.deterministic import normalized_regulatory_scorer
 from holdout.stats.inference import minimum_detectable_effect
+from holdout.suites.indiafinbench import load_indiafinbench_cases
 
 
 def run_spikes(repo_root: Path = Path(".")) -> dict[str, Any]:
@@ -85,6 +86,9 @@ def run_spikes(repo_root: Path = Path(".")) -> dict[str, Any]:
     s4_mde = minimum_detectable_effect(n=10, discordance_rate=0.10, epochs=5)
     s4_ok = agent_cases_path.exists() and c4_trajectory_scorer() is not None
 
+    # S5: IndiaFinBench 406-item dataset schema & split verification
+    ifb_cases = load_indiafinbench_cases()
+    s5_total = len(ifb_cases)
 
     summary = {
         "S1_1ep_mde80": s1_1ep.analytical_mde_80_points,
@@ -94,6 +98,7 @@ def run_spikes(repo_root: Path = Path(".")) -> dict[str, Any]:
         "S3_inspect_evallog_fidelity": s3_ok,
         "S4_agent_trajectory_ready": s4_ok,
         "S4_5ep_mde80": round(s4_mde, 2),
+        "S5_indiafinbench_items_loaded": s5_total,
     }
     out = repo_root / ".holdout_cache" / "spikes_summary.json"
     out.parent.mkdir(parents=True, exist_ok=True)
