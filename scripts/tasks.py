@@ -34,6 +34,7 @@ def main() -> None:
         _run(["uv", "run", "--no-sync", "ruff", "format", "--check", "src", "tests", "scripts"])
         _run(["uv", "run", "--no-sync", "ruff", "check", "src", "tests", "scripts"])
         _run(["uv", "run", "--no-sync", "pyrefly", "check"])
+        _run(["uv", "run", "--no-sync", "zizmor", ".github", "action.yml", "templates/adopter"])
         _run(["uv", "run", "--no-sync", "python", "scripts/hygiene_check.py"])
         _run(["uv", "run", "--no-sync", "pytest"])
     elif target == "data":

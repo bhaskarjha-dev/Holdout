@@ -135,3 +135,4 @@ def test_taxonomy_and_adoption_fixtures(tmp_path: Path) -> None:
 
     items, _ = check_adoption(use_fixtures=True, results_root=tmp_path / "results")
     assert len(items) == 3
+    assert all(it.passed for it in items)
