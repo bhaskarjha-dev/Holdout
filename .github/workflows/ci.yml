@@ -5,6 +5,9 @@ on:
     branches: [main]
   push:
     branches: [main]
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
 
 permissions: {}
 
@@ -47,3 +50,44 @@ jobs:
           make taxonomy
           make power
 
+  nightly-full:
+    name: Nightly Full Suite & OIDC Verification
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          python-version: "3.13"
+          enable-cache: true
+
+      - name: Install locked dependencies
+        run: uv sync --locked --dev
+
+      - name: Run offline suite matrix and regenerate evidence
+        run: |
+          make eval SUITE=extraction
+          make eval SUITE=rag
+          make eval SUITE=agent
+          make eval SUITE=online
+          make eval SUITE=indiafinbench
+          make adoption
+          make evidence
+
+      - name: Upload nightly summary results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-results
+          path: |
+            results/
+            evidence.json
+          retention-days: 30
