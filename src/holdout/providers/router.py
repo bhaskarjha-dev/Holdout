@@ -260,7 +260,7 @@ class ModelRouter:
             if response_schema is not None:
                 cfg_kwargs["response_mime_type"] = "application/json"
                 cfg_kwargs["response_json_schema"] = response_schema
-            # Only attach sampling parameters when supported by the target model alias.
+            # Gemini 3.5+/3.6+/3.8+/4 deprecate temperature/top_p/top_k; only send if explicitly supported.
             if entry.supports_sampling_params and entry.temperature is not None:
                 cfg_kwargs["temperature"] = entry.temperature
             response = client.models.generate_content(

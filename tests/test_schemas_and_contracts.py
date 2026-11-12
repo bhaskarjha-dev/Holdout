@@ -96,7 +96,7 @@ def test_calibration_disagreement_sum_must_match_fp_fn() -> None:
             calibration_id="bad-cal",
             dimension="correctness",
             judge_alias="judge",
-            resolved_model_id="gemini-2.5-flash",
+            resolved_model_id="gemini-3.8-flash",
             prompt_sha256="a" * 64,
             rubric_version="v1",
             label_set_version="1.0.0",
@@ -127,9 +127,9 @@ def test_calibration_disagreement_sum_must_match_fp_fn() -> None:
 
 def test_prices_yaml_and_c8_schema_roundtrip(tmp_path: Path) -> None:
     prices = PricesTable.from_yaml_path("prices.yaml")
-    usd, inr = prices.compute_cost("gemini-2.5-flash", input_tokens=1_000_000, output_tokens=0)
-    assert usd == pytest.approx(0.30)
-    assert inr == pytest.approx(0.30 * prices.usd_to_inr)
+    usd, inr = prices.compute_cost("gemini-3.8-flash", input_tokens=1_000_000, output_tokens=0)
+    assert usd == pytest.approx(0.75)
+    assert inr == pytest.approx(0.75 * prices.usd_to_inr)
 
     export_all_schemas(tmp_path)
     c8_schema = json.loads((tmp_path / "c8" / "evidence.schema.json").read_text())

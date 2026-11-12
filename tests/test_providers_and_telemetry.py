@@ -36,13 +36,13 @@ def test_c6_telemetry_and_w3c_baggage_without_prompt_leak() -> None:
             tracer=tracer,
             provider_name="gemini",
             operation_name="chat",
-            request_model="gemini-2.5-flash",
+            request_model="gemini-3.8-flash",
             capture_content=False,
             prompt_preview="SECRET PROMPT DO NOT LOG",
         ) as sp:
             record_genai_usage(
                 sp,
-                response_model="gemini-2.5-flash",
+                response_model="gemini-3.8-flash",
                 input_tokens=100,
                 output_tokens=20,
                 cached_tokens=10,
@@ -76,7 +76,7 @@ def test_parse_otlp_spans_normalizes_legacy_system_attr() -> None:
                                     {"key": "gen_ai.system", "value": {"stringValue": "openai"}},
                                     {
                                         "key": "gen_ai.request.model",
-                                        "value": {"stringValue": "gpt-4o-mini"},
+                                        "value": {"stringValue": "gpt-5-mini"},
                                     },
                                     {
                                         "key": "gen_ai.usage.input_tokens",
@@ -125,7 +125,7 @@ def test_router_exact_cache_fallback_and_limiter(
         entry: Any, *, system_prompt: str, user_prompt: str, response_schema: Any = None
     ) -> tuple[str, str, int, int, int]:
         calls.append(entry.model)
-        if entry.model == "gemini-2.5-flash":
+        if entry.model == "gemini-3.8-flash":
             raise RuntimeError("Simulated primary 429")
         return '{"verdict":"pass"}', entry.model, 200, 0, 50
 

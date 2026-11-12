@@ -89,7 +89,7 @@ def test_calibration_human_r2_first_and_unknown_counted_fail(tmp_path: Path) -> 
                 JudgeVerdictRecord(
                     item_id=h.item_id,
                     judge_alias="judge",
-                    resolved_model_id="gemini-2.5-flash",
+                    resolved_model_id="gemini-3.8-flash",
                     prompt_sha256=sha,
                     dimension="correctness",
                     variant=var,  # type: ignore[arg-type]

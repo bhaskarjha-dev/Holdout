@@ -23,7 +23,7 @@ def _make_run(
     suite: str = "rag",
     dataset_version: str = "1.0.0",
     dataset_sha256: str = "a" * 64,
-    model: str = "gemini-2.5-flash",
+    model: str = "gemini-3.8-flash",
     ts: datetime | None = None,
     metrics: list[MetricResult] | None = None,
 ) -> RunResults:
@@ -33,8 +33,8 @@ def _make_run(
         dataset_version=dataset_version,
         dataset_sha256=dataset_sha256,
         commit_sha="abc1234",
-        timestamp=ts or datetime(2026, 1, 27, 0, 0, tzinfo=UTC),
-        inspect_version="0.3.200",
+        timestamp=ts or datetime(2026, 11, 28, 0, 0, tzinfo=UTC),
+        inspect_version="0.3.291",
         holdout_version="0.1.0",
         model_aliases={"default": model},
         metrics=metrics
@@ -143,7 +143,7 @@ is_judged = false
     ],
 )
 def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> None:
-    now = datetime(2026, 1, 27, 12, 0, tzinfo=UTC)
+    now = datetime(2026, 11, 28, 12, 0, tzinfo=UTC)
     cfg = GateConfig.from_toml_str(BASE_TOML.format(decision_test="sign_flip"))
     base_res = _make_run(ts=now)
     head_res = _make_run(ts=now + timedelta(hours=1))
@@ -209,7 +209,7 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
     elif scenario == "waiver_expired_blocks":
         cfg = GateConfig.from_toml_str(
             BASE_TOML.format(decision_test="sign_flip")
-            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 20.0\nreason = "Expired"\nexpires_on = "2026-01-01"\n'
+            + '\n[[allowed_regressions]]\nmetric = "acc"\nmax_drop_points = 20.0\nreason = "Expired"\nexpires_on = "2026-10-01"\n'
         )
         head_s = _make_samples(100, acc_ones=75)
     elif scenario == "waiver_insufficient_drop_cap_blocks":
@@ -281,7 +281,7 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
                             calibration_id="c1",
                             kappa=k_val,
                             kappa_ci_low=lb_val,
-                            resolved_model_id="gemini-2.5-flash",
+                            resolved_model_id="gemini-3.8-flash",
                             prompt_sha256="c" * 64,
                             rubric_version="v1",
                             label_set_version="1.0.0",
@@ -296,7 +296,7 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
     elif scenario == "incomp_dataset_sha_mismatch":
         head_res.dataset_sha256 = "f" * 64
     elif scenario == "incomp_model_alias_mismatch":
-        head_res.model_aliases = {"default": "gpt-4o-mini"}
+        head_res.model_aliases = {"default": "gpt-5-mini"}
     elif scenario == "incomp_baseline_too_old":
         head_res.timestamp = now + timedelta(days=10)
     elif scenario == "incomp_no_overlapping_case_ids":
@@ -309,7 +309,7 @@ def test_gate_meta_evaluation_32_cases(scenario: str, expected_exit: int) -> Non
         base_samples=base_s,
         head_results=head_res,
         head_samples=head_s,
-        today=date(2026, 1, 27),
+        today=date(2026, 11, 28),
     )
     assert report.exit_code == expected_exit, f"{scenario}: {report.reasons}"
     md = render_gate_markdown(report, suite="rag")

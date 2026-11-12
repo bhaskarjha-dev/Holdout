@@ -98,7 +98,7 @@ def test_promptfoo_deterministic_export() -> None:
     out1 = export_cases_to_promptfoo(cases, suite_name="rag", models_config=models)
     out2 = export_cases_to_promptfoo(cases, suite_name="rag", models_config=models)
     assert out1 == out2
-    assert "google:gemini-2.5-flash" in out1
+    assert "google:gemini-3.8-flash" in out1
 
 
 def test_online_batch_under_five_seconds(tmp_path: Path) -> None:

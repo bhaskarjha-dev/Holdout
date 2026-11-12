@@ -1,4 +1,4 @@
-as_of_date: "2025-09-19"
+as_of_date: "2026-11-12"
 usd_to_inr: 84.5
 source_urls:
   - https://ai.google.dev/gemini-api/docs/pricing
@@ -7,17 +7,38 @@ source_urls:
   - https://mistral.ai/pricing
   - https://groq.com/pricing/
 models:
-  gemini-2.5-flash:
+  gemini-3.8-flash:
+    provider: gemini
+    input_per_1m_usd: 0.75
+    cached_per_1m_usd: 0.075
+    output_per_1m_usd: 3.75
+    free_tier_available: true
+    notes: "Introductory Standard pricing through 2026-12-31; free tier available in AI Studio"
+  gemini-3.6-flash:
+    provider: gemini
+    input_per_1m_usd: 0.75
+    cached_per_1m_usd: 0.075
+    output_per_1m_usd: 3.75
+    free_tier_available: true
+    notes: "Introductory Standard pricing through 2026-12-31; free tier available in AI Studio"
+  gemini-3.5-flash-lite:
     provider: gemini
     input_per_1m_usd: 0.30
     cached_per_1m_usd: 0.03
     output_per_1m_usd: 2.50
     free_tier_available: true
-  gemini-2.5-flash-lite:
+    notes: "High-volume extraction and lightweight grading; free tier available in AI Studio"
+  gemini-4-hydrogen:
     provider: gemini
-    input_per_1m_usd: 0.10
-    cached_per_1m_usd: 0.01
-    output_per_1m_usd: 0.40
+    input_per_1m_usd: 1.50
+    cached_per_1m_usd: 0.075
+    output_per_1m_usd: 7.50
+    free_tier_available: true
+  gemini-embedding-2-preview:
+    provider: gemini
+    input_per_1m_usd: 0.15
+    cached_per_1m_usd: 0.015
+    output_per_1m_usd: 0.0
     free_tier_available: true
   llama-3.3-70b-versatile:
     provider: groq
@@ -25,17 +46,23 @@ models:
     cached_per_1m_usd: 0.59
     output_per_1m_usd: 0.79
     free_tier_available: true
-  claude-3-5-haiku-20241022:
-    provider: anthropic
-    input_per_1m_usd: 0.80
-    cached_per_1m_usd: 0.08
-    output_per_1m_usd: 4.00
-    free_tier_available: false
-  gpt-4o-mini:
-    provider: openai
+  mistral-small-latest:
+    provider: mistral
     input_per_1m_usd: 0.15
-    cached_per_1m_usd: 0.075
+    cached_per_1m_usd: 0.015
     output_per_1m_usd: 0.60
+    free_tier_available: true
+  gpt-5-mini:
+    provider: openai
+    input_per_1m_usd: 0.25
+    cached_per_1m_usd: 0.025
+    output_per_1m_usd: 2.00
+    free_tier_available: false
+  claude-haiku-4-5-20251001:
+    provider: anthropic
+    input_per_1m_usd: 1.00
+    cached_per_1m_usd: 0.10
+    output_per_1m_usd: 5.00
     free_tier_available: false
   bge-reranker-v2-m3:
     provider: local
