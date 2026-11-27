@@ -327,7 +327,7 @@ def label_interactive(
             rater_id=rater_id,
             dimension=dimension,
             verdict=verdict_val,
-            rubric_version="2025-10-01-v1",
+            rubric_version="2026-11-28-v1",
             label_set_version="1.0.0",
             sitting_id=sitting_id,
             labeled_at=datetime.now(UTC),

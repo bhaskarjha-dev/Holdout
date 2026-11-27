@@ -1,6 +1,6 @@
 # ADR-0001: Toolchain, Packaging, and Custom SDK Model Routing
 
-- **Status:** Accepted (2026-10-18)
+- **Status:** Accepted (2026-11-28)
 
 ## Context
 

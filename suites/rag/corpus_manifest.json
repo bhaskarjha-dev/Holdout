@@ -1,11 +1,11 @@
 {
-  "snapshot_tag": "corpus-2025-09-23",
-  "created_at": "2025-09-23T00:00:00Z",
+  "snapshot_tag": "corpus-2026-11-28",
+  "created_at": "2026-11-28T00:00:00Z",
   "documents": [
     {
       "doc_id": "rbi-syn-tenant_a-2026-01-01",
       "issuer": "SYNTHETIC",
-      "version": "2025-09-01",
+      "version": "2026-11-01",
       "issued_on": "2026-01-01",
       "effective_from": "2026-02-01",
       "supersedes": [],
@@ -15,7 +15,7 @@
         "Scheduled Commercial Bank"
       ],
       "source_url": "https://example.invalid/synthetic/rbi-syn-tenant_a-2026-01-01",
-      "fetched_at": "2025-09-23T00:00:00Z",
+      "fetched_at": "2026-11-28T00:00:00Z",
       "sha256": "6813bfaf457af81e078b4e2470f7ecad70edfa6552d315c661bb22753bf14785",
       "redistribution": "allowed",
       "tenant_id": "tenant_a",
@@ -29,15 +29,15 @@
           "heading": "Re-verification Window",
           "text": "Synthetic compliance policy for Scheduled Commercial Bank (tenant_a): Quarterly KYC re-verification must complete within 15 days under threshold INR 10 lakh.",
           "text_sha256": "6813bfaf457af81e078b4e2470f7ecad70edfa6552d315c661bb22753bf14785",
-          "first_snapshot": "corpus-2025-09-23",
-          "last_snapshot": "corpus-2025-09-23"
+          "first_snapshot": "corpus-2026-11-28",
+          "last_snapshot": "corpus-2026-11-28"
         }
       ]
     },
     {
       "doc_id": "rbi-syn-tenant_b-2026-01-02",
       "issuer": "SYNTHETIC",
-      "version": "2025-09-01",
+      "version": "2026-11-01",
       "issued_on": "2026-01-01",
       "effective_from": "2026-02-01",
       "supersedes": [],
@@ -47,7 +47,7 @@
         "NBFC-Middle Layer"
       ],
       "source_url": "https://example.invalid/synthetic/rbi-syn-tenant_b-2026-01-02",
-      "fetched_at": "2025-09-23T00:00:00Z",
+      "fetched_at": "2026-11-28T00:00:00Z",
       "sha256": "b9bb4e871298897f609b643a0e47f72d170f336f8b27da6856ecf9399ef0f872",
       "redistribution": "allowed",
       "tenant_id": "tenant_b",
@@ -61,15 +61,15 @@
           "heading": "Re-verification Window",
           "text": "Synthetic compliance policy for NBFC-Middle Layer (tenant_b): Quarterly KYC re-verification must complete within 20 days under threshold INR 20 lakh.",
           "text_sha256": "b9bb4e871298897f609b643a0e47f72d170f336f8b27da6856ecf9399ef0f872",
-          "first_snapshot": "corpus-2025-09-23",
-          "last_snapshot": "corpus-2025-09-23"
+          "first_snapshot": "corpus-2026-11-28",
+          "last_snapshot": "corpus-2026-11-28"
         }
       ]
     },
     {
       "doc_id": "rbi-syn-tenant_c-2026-01-03",
       "issuer": "SYNTHETIC",
-      "version": "2025-09-01",
+      "version": "2026-11-01",
       "issued_on": "2026-01-01",
       "effective_from": "2026-02-01",
       "supersedes": [],
@@ -79,7 +79,7 @@
         "Payment Aggregator"
       ],
       "source_url": "https://example.invalid/synthetic/rbi-syn-tenant_c-2026-01-03",
-      "fetched_at": "2025-09-23T00:00:00Z",
+      "fetched_at": "2026-11-28T00:00:00Z",
       "sha256": "c3444895cce86de3a3201fcadcd0b7609778e2c20ce485320cac1033a09c8110",
       "redistribution": "allowed",
       "tenant_id": "tenant_c",
@@ -93,15 +93,15 @@
           "heading": "Re-verification Window",
           "text": "Synthetic compliance policy for Payment Aggregator (tenant_c): Quarterly KYC re-verification must complete within 25 days under threshold INR 30 lakh.",
           "text_sha256": "c3444895cce86de3a3201fcadcd0b7609778e2c20ce485320cac1033a09c8110",
-          "first_snapshot": "corpus-2025-09-23",
-          "last_snapshot": "corpus-2025-09-23"
+          "first_snapshot": "corpus-2026-11-28",
+          "last_snapshot": "corpus-2026-11-28"
         }
       ]
     },
     {
       "doc_id": "rbi-syn-tenant_d-2026-01-04",
       "issuer": "SYNTHETIC",
-      "version": "2025-09-01",
+      "version": "2026-11-01",
       "issued_on": "2026-01-01",
       "effective_from": "2026-02-01",
       "supersedes": [],
@@ -111,7 +111,7 @@
         "Stock Broker"
       ],
       "source_url": "https://example.invalid/synthetic/rbi-syn-tenant_d-2026-01-04",
-      "fetched_at": "2025-09-23T00:00:00Z",
+      "fetched_at": "2026-11-28T00:00:00Z",
       "sha256": "36183fce346b0ca8c7d25adeefac59e88bea4c70507c6bc24224e8e6514e2937",
       "redistribution": "allowed",
       "tenant_id": "tenant_d",
@@ -125,15 +125,15 @@
           "heading": "Re-verification Window",
           "text": "Synthetic compliance policy for Stock Broker (tenant_d): Quarterly KYC re-verification must complete within 30 days under threshold INR 40 lakh.",
           "text_sha256": "36183fce346b0ca8c7d25adeefac59e88bea4c70507c6bc24224e8e6514e2937",
-          "first_snapshot": "corpus-2025-09-23",
-          "last_snapshot": "corpus-2025-09-23"
+          "first_snapshot": "corpus-2026-11-28",
+          "last_snapshot": "corpus-2026-11-28"
         }
       ]
     },
     {
       "doc_id": "rbi-syn-tenant_e-2026-01-05",
       "issuer": "SYNTHETIC",
-      "version": "2025-09-01",
+      "version": "2026-11-01",
       "issued_on": "2026-01-01",
       "effective_from": "2026-02-01",
       "supersedes": [],
@@ -143,7 +143,7 @@
         "Asset Management Company"
       ],
       "source_url": "https://example.invalid/synthetic/rbi-syn-tenant_e-2026-01-05",
-      "fetched_at": "2025-09-23T00:00:00Z",
+      "fetched_at": "2026-11-28T00:00:00Z",
       "sha256": "72d649e8d7f65fe72d30c3ed1867807d8b4f640cacc22e1e48c71962a96b2918",
       "redistribution": "allowed",
       "tenant_id": "tenant_e",
@@ -157,8 +157,8 @@
           "heading": "Re-verification Window",
           "text": "Synthetic compliance policy for Asset Management Company (tenant_e): Quarterly KYC re-verification must complete within 35 days under threshold INR 50 lakh.",
           "text_sha256": "72d649e8d7f65fe72d30c3ed1867807d8b4f640cacc22e1e48c71962a96b2918",
-          "first_snapshot": "corpus-2025-09-23",
-          "last_snapshot": "corpus-2025-09-23"
+          "first_snapshot": "corpus-2026-11-28",
+          "last_snapshot": "corpus-2026-11-28"
         }
       ]
     }

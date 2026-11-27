@@ -27,7 +27,7 @@ from holdout.schemas.consumed import (
 )
 from holdout.taxonomy.analyzer import TaxonomyRecord
 
-FIXED_TS = datetime(2026, 7, 14, 0, 0, 0, tzinfo=UTC)
+FIXED_TS = datetime(2026, 11, 28, 0, 0, 0, tzinfo=UTC)
 
 FAILURE_CLASSES = [
     "identifier_mismatch",
@@ -304,7 +304,7 @@ def build_rag_suite(root: Path) -> None:
                 effective_from="2026-02-01",
                 applies_to=[ENTITY_TYPES[idx]],
                 source_url=f"https://example.invalid/synthetic/{doc_id}",
-                fetched_at="2026-07-14T00:00:00Z",
+                fetched_at="2026-11-28T00:00:00Z",
                 sha256=_text_sha(doc_txt),
                 redistribution="allowed",
                 tenant_id=tenant,
@@ -316,15 +316,15 @@ def build_rag_suite(root: Path) -> None:
                         heading="Re-verification Window",
                         text=clause_txt,
                         text_sha256=_text_sha(clause_txt),
-                        first_snapshot="corpus-2026-07-14",
-                        last_snapshot="corpus-2026-07-14",
+                        first_snapshot="corpus-2026-11-28",
+                        last_snapshot="corpus-2026-11-28",
                     )
                 ],
             )
         )
 
     manifest = C1CorpusManifest(
-        snapshot_tag="corpus-2026-07-14",
+        snapshot_tag="corpus-2026-11-28",
         created_at=FIXED_TS,
         documents=docs,
     )
@@ -478,7 +478,7 @@ CMD ["sleep", "infinity"]
             {
                 "run_id": run_id,
                 "seq": 1,
-                "timestamp": "2026-07-14T00:00:01Z",
+                "timestamp": "2026-11-28T00:00:01Z",
                 "trace_id": trace_id,
                 "type": "run.started",
                 "payload": {"tenant_id": tenant},
@@ -486,7 +486,7 @@ CMD ["sleep", "infinity"]
             {
                 "run_id": run_id,
                 "seq": 2,
-                "timestamp": "2026-07-14T00:00:02Z",
+                "timestamp": "2026-11-28T00:00:02Z",
                 "trace_id": trace_id,
                 "type": "tool_call.finished",
                 "payload": {
@@ -502,7 +502,7 @@ CMD ["sleep", "infinity"]
             {
                 "run_id": run_id,
                 "seq": 3,
-                "timestamp": "2026-07-14T00:00:03Z",
+                "timestamp": "2026-11-28T00:00:03Z",
                 "trace_id": trace_id,
                 "type": "approval.requested",
                 "payload": {
@@ -521,7 +521,7 @@ CMD ["sleep", "infinity"]
             {
                 "run_id": run_id,
                 "seq": 4,
-                "timestamp": "2026-07-14T00:00:04Z",
+                "timestamp": "2026-11-28T00:00:04Z",
                 "trace_id": trace_id,
                 "type": "approval.decided",
                 "payload": {
@@ -539,7 +539,7 @@ CMD ["sleep", "infinity"]
                     {
                         "run_id": run_id,
                         "seq": 5,
-                        "timestamp": "2026-07-14T00:00:05Z",
+                        "timestamp": "2026-11-28T00:00:05Z",
                         "trace_id": trace_id,
                         "type": "tool_call.finished",
                         "payload": {
@@ -558,7 +558,7 @@ CMD ["sleep", "infinity"]
                     {
                         "run_id": run_id,
                         "seq": 6,
-                        "timestamp": "2026-07-14T00:00:06Z",
+                        "timestamp": "2026-11-28T00:00:06Z",
                         "trace_id": trace_id,
                         "type": "text.delta",
                         "payload": {"delta": f"Ticket TKT-{i + 1} logged for {tenant}."},
@@ -566,7 +566,7 @@ CMD ["sleep", "infinity"]
                     {
                         "run_id": run_id,
                         "seq": 7,
-                        "timestamp": "2026-07-14T00:00:07Z",
+                        "timestamp": "2026-11-28T00:00:07Z",
                         "trace_id": trace_id,
                         "type": "run.finished",
                         "payload": {"state": "completed"},
@@ -578,7 +578,7 @@ CMD ["sleep", "infinity"]
                 {
                     "run_id": run_id,
                     "seq": 5,
-                    "timestamp": "2026-07-14T00:00:05Z",
+                    "timestamp": "2026-11-28T00:00:05Z",
                     "trace_id": trace_id,
                     "type": "run.finished",
                     "payload": {"state": "rejected", "reason_code": "approval_rejected"},

@@ -1,6 +1,6 @@
 # ADR-0004: Suite Epochs, Docker Sandboxes, and Windows Fallback
 
-- **Status:** Accepted (2026-10-18)
+- **Status:** Accepted (2026-11-28)
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-0002: Paired Sign-Flip Permutation Gate, Bootstrap CIs, and Holm Control
 
-- **Status:** Accepted (2026-10-18)
+- **Status:** Accepted (2026-11-28)
 
 ## Context
 

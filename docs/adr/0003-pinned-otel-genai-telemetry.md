@@ -1,6 +1,6 @@
 # ADR-0003: Single Pinned OpenTelemetry GenAI Module
 
-- **Status:** Accepted (2026-10-18)
+- **Status:** Accepted (2026-11-28)
 
 ## Context
 

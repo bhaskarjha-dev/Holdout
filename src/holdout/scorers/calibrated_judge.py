@@ -14,7 +14,7 @@ from inspect_ai.solver import TaskState
 from holdout.providers.router import ModelRouter
 from holdout.schemas.c2 import CalibrationRef, Dimension, JudgeCalibrationRecord
 
-RUBRIC_VERSION = "2025-10-01-v1"
+RUBRIC_VERSION = "2026-11-28-v1"
 
 JUDGE_PROMPTS: dict[Dimension, str] = {
     "correctness": (
