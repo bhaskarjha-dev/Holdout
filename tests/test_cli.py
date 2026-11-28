@@ -473,3 +473,27 @@ def test_cli_calibrate_loads_disagreements_jsonl(tmp_path: Path) -> None:
     assert result.exit_code == 0, result.output
     rec = json.loads((out_dir / "judge-correctness-v1.json").read_text(encoding="utf-8"))
     assert rec["disagreement_categories"] == {"rubric_ambiguity": 1}
+
+
+def test_committed_calibration_labels_and_doctor_counts() -> None:
+    from collections import Counter
+
+    from holdout.calibrate.calibration import load_human_labels
+
+    labels_path = Path(__file__).resolve().parents[1] / "calibration" / "labels.jsonl"
+    labels = load_human_labels(labels_path)
+    counts = Counter((rec.rater_id, rec.dimension, rec.verdict) for rec in labels)
+    assert len(labels) == 400
+    assert counts[("r1", "correctness", "pass")] == 75
+    assert counts[("r1", "correctness", "fail")] == 75
+    assert counts[("r1", "groundedness", "pass")] == 75
+    assert counts[("r1", "groundedness", "fail")] == 75
+    assert counts[("r1_washout", "correctness", "pass")] == 20
+    assert counts[("r1_washout", "correctness", "fail")] == 30
+    assert counts[("r1_washout", "groundedness", "pass")] == 20
+    assert counts[("r1_washout", "groundedness", "fail")] == 30
+
+    doc_res = runner.invoke(app, ["doctor"])
+    assert doc_res.exit_code == 0
+    assert "correctness=150/150, groundedness=150/150" in doc_res.stdout
+    assert "correctness=50/50, groundedness=50/50" in doc_res.stdout
