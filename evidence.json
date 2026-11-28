@@ -2,8 +2,8 @@
   "schema_version": "1.0.0",
   "project": "holdout",
   "repository": "https://github.com/bhaskarjha-dev/holdout",
-  "generated_at": "2026-11-28T10:17:37.823842Z",
-  "commit_sha": "696e1af1e848",
+  "generated_at": "2026-11-28T12:21:18.588201Z",
+  "commit_sha": "a13f8f499d0b",
   "ci_run_url": null,
   "rows": [
     {
@@ -21,7 +21,7 @@
       "repro_minutes": 2.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "gemma4:e4b",
       "results_path": "calibration/records/judge-local-gemma4-correctness-v1.json"
     },
@@ -40,7 +40,7 @@
       "repro_minutes": 2.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "gemma4:e4b",
       "results_path": "calibration/records/judge-local-gemma4-groundedness-v1.json"
     },
@@ -59,7 +59,7 @@
       "repro_minutes": 2.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "qwen3:8b",
       "results_path": "calibration/records/judge-local-qwen3-correctness-v1.json"
     },
@@ -78,7 +78,7 @@
       "repro_minutes": 2.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "qwen3:8b",
       "results_path": "calibration/records/judge-local-qwen3-groundedness-v1.json"
     },
@@ -97,9 +97,9 @@
       "repro_minutes": 0.5,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "Local CPU Monte Carlo",
-      "results_path": "results/power/2026-11-28-1a9f7dd/power_study.json"
+      "results_path": "results/power/2026-11-28-27fc86b/power_study.json"
     },
     {
       "id": "suite-extraction-normalized-regulatory-scorer",
@@ -116,9 +116,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "1a9f7ddf2bba",
+      "commit": "27fc86bc02a8",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/extraction/2026-11-28-1a9f7dd/results.json"
+      "results_path": "results/extraction/2026-11-28-27fc86b/results.json"
     },
     {
       "id": "suite-rag-clause-recall-at-k",
@@ -135,9 +135,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "1a9f7ddf2bba",
+      "commit": "27fc86bc02a8",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/rag/2026-11-28-1a9f7dd/results.json"
+      "results_path": "results/rag/2026-11-28-27fc86b/results.json"
     },
     {
       "id": "suite-agent-c4-trajectory-scorer",
@@ -154,28 +154,28 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "1a9f7ddf2bba",
+      "commit": "27fc86bc02a8",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/agent/2026-11-28-1a9f7dd/results.json"
+      "results_path": "results/agent/2026-11-28-27fc86b/results.json"
     },
     {
-      "id": "suite-indiafinbench-indiafinbench-strict-scorer",
-      "claim": "Suite indiafinbench primary metric (indiafinbench_strict_scorer)",
+      "id": "suite-indiafinbench-calibrated-judge-scorer",
+      "claim": "Suite indiafinbench primary metric (calibrated_judge_scorer)",
       "kind": "count",
-      "metric": "indiafinbench_strict_scorer",
-      "value": "0.126 [0.087, 0.172]",
-      "ci_low": 0.087198,
-      "ci_high": 0.171695,
+      "metric": "calibrated_judge_scorer",
+      "value": "0.877 [0.827, 0.927]",
+      "ci_low": 0.826575,
+      "ci_high": 0.927273,
       "n": 406,
       "method": "Inspect AI (percentile, ep=1)",
-      "level": "v0",
+      "level": "V1",
       "command": "make eval SUITE=indiafinbench",
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "1a9f7ddf2bba",
-      "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/indiafinbench/2026-11-28-1a9f7dd/results.json"
+      "commit": "27fc86bc02a8",
+      "model_or_hardware": "qwen3:8b",
+      "results_path": "results/indiafinbench/2026-11-28-27fc86b/results.json"
     },
     {
       "id": "suite-online-thumbs-up-rate",
@@ -192,9 +192,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "1a9f7ddf2bba",
+      "commit": "27fc86bc02a8",
       "model_or_hardware": "Local CPU",
-      "results_path": "results/online/2026-11-28-1a9f7dd/results.json"
+      "results_path": "results/online/2026-11-28-27fc86b/results.json"
     },
     {
       "id": "suite-gate-demo-normalized-regulatory-scorer",
@@ -213,7 +213,7 @@
       "date": "2026-11-28",
       "commit": "head-aa-pass",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/gate-demo/2026-11-28-1a9f7dd/results.json"
+      "results_path": "results/gate-demo/2026-11-28-27fc86b/results.json"
     },
     {
       "id": "failure-taxonomy-traces",
@@ -230,16 +230,16 @@
       "repro_minutes": 0.2,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "Manual + axial audit",
-      "results_path": "results/taxonomy/2026-11-28-1a9f7dd/taxonomy_summary.json"
+      "results_path": "results/taxonomy/2026-11-28-27fc86b/taxonomy_summary.json"
     },
     {
       "id": "adopter-hardened-ci",
       "claim": "Hardened SHA-pinned CI gate & quick-start verification",
       "kind": "latency",
       "metric": "Verified templates / repos",
-      "value": "3/3 hardened; quickstart=6.5s",
+      "value": "3/3 hardened; quickstart=3.1s",
       "ci_low": null,
       "ci_high": null,
       "n": 3,
@@ -249,9 +249,9 @@
       "repro_minutes": 0.5,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "Local / GitHub Actions",
-      "results_path": "results/adoption/2026-11-28-1a9f7dd/adoption.json"
+      "results_path": "results/adoption/2026-11-28-27fc86b/adoption.json"
     },
     {
       "id": "grader-bug-log",
@@ -268,7 +268,7 @@
       "repro_minutes": 0.2,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "696e1af1e848",
+      "commit": "a13f8f499d0b",
       "model_or_hardware": "Local CPU",
       "results_path": "docs/grader-bugs.md"
     }
