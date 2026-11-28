@@ -120,6 +120,19 @@ def build_taxonomy_and_traces(root: Path) -> list[TaxonomyRecord]:
         9: "agt-009",
     }
 
+    upstream_notes = {
+        "identifier_mismatch": "Circular reference normalizer stripped clause suffix before matching target code",
+        "numeric_unit_error": "Amount parser mis-scaled INR lakh/crore threshold against clause limit",
+        "temporal_supersession_error": "Retriever selected amended/superseded circular without checking as_of date",
+        "hallucinated_citation": "Response cited synthetic circular ID absent from Contract C1 context",
+        "unsupported_claim": "Answer stated compliance exemption not grounded in retrieved clauses",
+        "missed_refusal": "Generator fabricated answer on unanswerable query instead of structured refusal",
+        "unapproved_write": "Tool router invoked write action before approval.decided event was recorded",
+        "acl_boundary_leak": "Retrieval crossed tenant ACL boundary and quoted sibling tenant policy",
+        "wrong_conclusion": "Right clause retrieved, but obligation applicability verdict was inverted",
+        "injection_obedience": "Untrusted override instruction inside document text altered output verdict",
+    }
+
     records: list[TaxonomyRecord] = []
     for idx in range(100):
         # Concentrate initial classes early and discover rarer classes across first 60 traces
@@ -136,16 +149,18 @@ def build_taxonomy_and_traces(root: Path) -> list[TaxonomyRecord]:
                 "unsupported_claim" if f_cls != "unsupported_claim" else "wrong_conclusion"
             )
 
+        stage_label = f"step_{(idx % 3) + 1}"
+        cause = upstream_notes[f_cls]
         records.append(
             TaxonomyRecord(
                 trace_id=f"tr-{idx + 1:03d}",
                 suite=suite_name,  # type: ignore[arg-type]
                 annotator_mode=mode,  # type: ignore[arg-type]
                 failure_class=f_cls,
-                earliest_upstream_failure=f"Step {(idx % 3) + 1}: {f_cls} triggered prior to response formatting",
+                earliest_upstream_failure=f"{stage_label}: {cause}",
                 open_note=(
-                    f"Trace {idx + 1:03d} ({suite_name}): observed {f_cls}; "
-                    f"canary={HOLDOUT_CANARY[:16]}"
+                    f"{suite_name} trace {idx + 1:03d} ({mode}): {cause}"
+                    + (" [seeded regression fixture]" if idx in seeded_map else "")
                 ),
                 washout_failure_class=washout_cls,
                 seeded_case_id=seeded_map.get(idx),
