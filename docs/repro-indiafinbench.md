@@ -28,4 +28,4 @@ uv run holdout run --suite indiafinbench --dataset .holdout_data/indiafinbench/i
 ## 4. Deviation & Status Log
 
 - **Offline Phase-A Baseline:** Without live API keys configured, `make eval SUITE=indiafinbench` executes an extractive zero-API deterministic baseline (`deterministic-baseline`) across all 406 items to verify dataset integrity, `.eval` log extraction, C2 formatting, and strict 4-stage scoring parity before live multi-model Phase-B runs.
-- **Adaptation Note:** Negation-reversal guard (`GB-001`) added to Stage 4 containment so `"No, it is not <span >"` cannot falsely match `<span >`.
+- **Adaptation Note:** Negation-reversal guard (`GB-001`) added to Stage 4 containment so `"No, it is not <span>"` cannot falsely match `<span>`.

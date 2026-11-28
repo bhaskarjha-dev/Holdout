@@ -24,7 +24,7 @@ jobs:
 
       - name: Run Dutybound Holdout gate
         if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.fork == false
-        uses: bhaskarjha-dev/holdout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: bhaskarjha-dev/holdout@2a0538ce3f44666d6f9fed4463b3c1da025f4c95
         with:
           config: "holdout.toml"
           base-dir: "results/dutybound/base"

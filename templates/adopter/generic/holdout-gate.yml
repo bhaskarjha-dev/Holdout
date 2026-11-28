@@ -22,7 +22,7 @@ jobs:
           persist-credentials: false
 
       - name: Run Holdout regression gate
-        uses: bhaskarjha-dev/holdout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: bhaskarjha-dev/holdout@2a0538ce3f44666d6f9fed4463b3c1da025f4c95
         with:
           config: "holdout.toml"
           base-dir: "results/base"

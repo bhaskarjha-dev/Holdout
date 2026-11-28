@@ -548,8 +548,13 @@ def calibrate(
         )
         if not dry_csv.exists():
             raise FileNotFoundError(f"Expected dry-run CSV at {dry_csv}")
+        status_banner = (
+            f"Loaded {len(labels)} calibration labels; awaiting live judge verdicts (Phase A offline check)."
+            if labels
+            else "No human labels or live judge verdicts present yet (Phase A offline check)."
+        )
         console.print(
-            "[yellow]No human labels or live judge verdicts present yet (Phase A offline check).[/yellow]\n"
+            f"[yellow]{status_banner}[/yellow]\n"
             f"  Bank integrity verified: dev={audit['dev_total']}, test={audit['test_total']} "
             f"({audit['test_dimensions']}), clusters={audit['test_clusters']}, "
             f"bias_probes={audit['bias_probes']}.\n"
@@ -882,7 +887,15 @@ def doctor() -> None:
     console.print(f"  - r2 labels (Layer-2): {r2_count}/60")
     console.print(f"  - Calibration dossiers in calibration/records/: {len(records)}")
 
+    sitting_dir = Path(".holdout_cache/sittings")
+    sittings_n = len(list(sitting_dir.glob("*.csv"))) if sitting_dir.exists() else 0
+    console.print(f"  - Blind sitting sheets staged (.holdout_cache/sittings/): {sittings_n}/5")
+
     ifb_path = Path(".holdout_data/indiafinbench/indiafinbench.jsonl")
     ifb_n = len(ifb_path.read_text(encoding="utf-8").splitlines()) if ifb_path.exists() else 0
     console.print("[bold]3. IndiaFinBench Dataset[/bold]")
     console.print(f"  - .holdout_data/indiafinbench/indiafinbench.jsonl: {ifb_n}/406 items")
+
+
+if __name__ == "__main__":
+    app()
