@@ -46,6 +46,7 @@ jobs:
       - name: Run offline demo, smoke suite, and sandbox image verification
         run: |
           make eval SUITE=extraction
+          make calibrate
           make demo
           make quickstart
           make taxonomy
