@@ -1,30 +1,30 @@
 {
   "schema_version": "1.0.0",
-  "suite": "rag",
-  "suite_kind": "offline",
+  "suite": "agent",
+  "suite_kind": "agent",
   "dataset_version": "1.0.0",
-  "dataset_sha256": "d92f5ce0b54c2c6ef6a8651ddf761eea11d6f2733eb665fd2b633311b08912de",
-  "commit_sha": "83ec25006020",
-  "timestamp": "2026-11-28T04:25:45.157058Z",
+  "dataset_sha256": "4560cc023c6e41e259dac4b01a797d96936bbc62017646ee6dd38d18017888bd",
+  "commit_sha": "c64aaa6f9cc7",
+  "timestamp": "2026-11-28T04:48:20.011403Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T04-25-41-00-00_rag_PCiyowA57ded5b87SoUU7L.eval",
-  "log_sha256": "346a8097d3d50c95818e6cfd4978eb30bf4a024127477648dbd88834538a6ecf",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T04-48-09-00-00_agent_V79E2NGLebUPpxzePjkwkN.eval",
+  "log_sha256": "f86be9cece2cd6c452c03297f2c2c23040f83bea671d9dd81632368a706153fb",
   "metrics": [
     {
-      "name": "clause_recall_at_k",
+      "name": "c4_trajectory_scorer",
       "role": "gated",
       "value": 1.0,
       "ci_low": 1.0,
       "ci_high": 1.0,
       "ci_method": "percentile",
       "resamples": 10000,
-      "n": 40,
-      "epochs": 1,
+      "n": 10,
+      "epochs": 5,
       "seeds": [
         42
       ],
