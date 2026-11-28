@@ -25,3 +25,11 @@
 - **Defect:** Dropping items where the judge returned `"unknown"` inflated raw agreement and masked prompt ambiguity.
 - **Fix:** Retained every non-unknown human item in the denominator, coerced judge `"unknown"` verdicts to `"fail"` in the binary confusion matrix, and tracked `judge_unknown_counted_fail` explicitly on `ConfusionMatrix`.
 - **Regression test:** `tests/test_calibration_and_power.py::test_judge_unknown_counted_as_fail`
+
+## GB-004: Truncated Inspect AI error logs emitted partial metrics with exit code 0
+
+- **Component:** `src/holdout/runner/inspect_adapter.py` (`run_suite_with_inspect`)
+- **Discovery method:** Live 406-item `IndiaFinBench` execution interrupted mid-run by a local inference transport disconnect at sample 97.
+- **Defect:** `inspect_ai.eval()` returned an `EvalLog` with `status == "error"` and completed sample subsets (`n=77` / `n=96`), and `run_suite_with_inspect` serialized partial `results.json` and exited `0` without checking `reloaded_log.status`.
+- **Fix:** Validate `reloaded_log.status == "success"` before converting to Contract C2 artifacts, raising `RuntimeError` with the underlying failure message on any incomplete or errored run.
+- **Regression test:** `tests/test_suites_exporters_and_online.py::test_run_suite_with_inspect_rejects_error_log`

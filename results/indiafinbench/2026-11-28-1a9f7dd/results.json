@@ -4,16 +4,16 @@
   "suite_kind": "offline",
   "dataset_version": "1.0.0",
   "dataset_sha256": "ab24b823e6fdafa93d0503cb09e6f94d7b025359e948ec8b4cda5d32c24dae78",
-  "commit_sha": "d45460949d73",
-  "timestamp": "2026-11-28T07:04:02.676429Z",
+  "commit_sha": "1a9f7ddf2bba",
+  "timestamp": "2026-11-28T10:16:31.237679Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T07-03-55-00-00_indiafinbench_YjMVkdraZz6a2E2ewKEiFv.eval",
-  "log_sha256": "9f6146c46f99fd6509978fd6771672167a7572d0f3b3003b4820515ceb2514c6",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T10-16-24-00-00_indiafinbench_WxQbNVaapED3Bg7r7XTVt2.eval",
+  "log_sha256": "279996155b1c906159209a903c4bab3e3ea2690148a555bdc53494b98195ffca",
   "metrics": [
     {
       "name": "indiafinbench_strict_scorer",

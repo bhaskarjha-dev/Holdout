@@ -1,10 +1,10 @@
 {
   "mode": "fixtures",
-  "generated_at": "2026-11-28T07:04:19.223421+00:00",
-  "commit_sha": "d45460949d73",
+  "generated_at": "2026-11-28T10:17:05.493497+00:00",
+  "commit_sha": "1a9f7ddf2bba",
   "verified_count": 3,
   "total_count": 3,
-  "quickstart_seconds": 4.07,
+  "quickstart_seconds": 6.47,
   "items": [
     {
       "repo": "bhaskarjha-dev/citeright",

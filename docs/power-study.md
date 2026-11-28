@@ -1,6 +1,6 @@
 # Statistical Power & MDE Study
 
-- **Noise Profile:** `judge-local-qwen3:correctness` (TPR=1.00, TNR=1.00, epoch flip=0.08, Holm metrics=1)
+- **Noise Profile:** `judge-local-gemma4:correctness` (TPR=1.00, TNR=1.00, epoch flip=0.08, Holm metrics=1)
 - **Headline Cell (n=300, epochs=3, drop=5.0 pts, trials=10000):**
   - **Detection Power:** 97.34% [95% Wilson CI: 97.01%, 97.64%]
   - **Whole-Gate A/A False Alarms:** 4.18% [95% Wilson CI: 3.81%, 4.59%]
