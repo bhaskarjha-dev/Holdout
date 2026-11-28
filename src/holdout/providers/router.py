@@ -243,7 +243,14 @@ class ModelRouter:
         user_prompt: str,
         response_schema: dict[str, Any] | None = None,
     ) -> tuple[str, str, int, int, int]:
+        is_local_compat = (
+            entry.provider == "openai_compat"
+            and entry.base_url is not None
+            and ("127.0.0.1" in entry.base_url or "localhost" in entry.base_url)
+        )
         api_key = os.environ.get(entry.api_key_env or "") if entry.api_key_env else None
+        if not api_key and is_local_compat:
+            api_key = "ollama"
         if entry.provider != "local" and not api_key:
             raise RuntimeError(
                 f"Missing API key env var '{entry.api_key_env}' for provider '{entry.provider}' ({entry.model})"
@@ -306,7 +313,7 @@ class ModelRouter:
         if entry.provider in ("openai", "openai_compat"):
             import openai
 
-            client_oai = openai.OpenAI(api_key=api_key, base_url=entry.base_url)
+            client_oai = openai.OpenAI(api_key=api_key, base_url=entry.base_url, timeout=120.0)
             messages: list[dict[str, str]] = []
             if system_prompt:
                 messages.append({"role": "system", "content": system_prompt})
@@ -317,6 +324,8 @@ class ModelRouter:
             }
             if entry.supports_sampling_params and entry.temperature is not None:
                 kwargs_oai["temperature"] = entry.temperature
+            if entry.base_url and ":11434" in entry.base_url:
+                kwargs_oai["extra_body"] = {"reasoning": {"effort": "none"}}
             if response_schema is not None:
                 kwargs_oai["response_format"] = {
                     "type": "json_schema",

@@ -497,3 +497,258 @@ def test_committed_calibration_labels_and_doctor_counts() -> None:
     assert doc_res.exit_code == 0
     assert "correctness=150/150, groundedness=150/150" in doc_res.stdout
     assert "correctness=50/50, groundedness=50/50" in doc_res.stdout
+
+
+def test_cli_run_preflight_cost_cap_and_router_solver(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    ws = tmp_path / "preflight"
+    res_init = runner.invoke(app, ["init", str(ws), "--suite-name", "starter"])
+    assert res_init.exit_code == 0
+    # Configure tiny run list-cost cap to trigger preflight guard before calling remote API
+    cfg = ws / "holdout.toml"
+    cfg.write_text(
+        cfg.read_text(encoding="utf-8") + "\nmax_run_list_cost_inr = 0.0001\n",
+        encoding="utf-8",
+    )
+    monkeypatch.chdir(ws)
+
+    # Paid remote model exceeds 0.0001 INR preflight budget -> aborted cleanly before network call
+    res_cap = runner.invoke(
+        app,
+        [
+            "run",
+            "--suite",
+            "starter",
+            "--dataset",
+            str(ws / "suites" / "starter" / "cases.jsonl"),
+            "--model",
+            "google/gemini-3.8-flash",
+            "--config",
+            str(cfg),
+        ],
+    )
+    assert res_cap.exit_code == 1
+    assert "Pre-flight list-cost cap exceeded" in res_cap.stdout
+
+    # Local router alias (0 INR) runs end-to-end cleanly through router_prediction_solver
+    repo_root = Path(__file__).resolve().parents[1]
+    (ws / "models.yaml").write_text(
+        (repo_root / "models.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    (ws / "prices.yaml").write_text(
+        (repo_root / "prices.yaml").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+
+    class FakeCompletions:
+        def create(self, **kwargs: Any) -> Any:
+            user_txt = kwargs["messages"][-1]["content"]
+            ans = "RBI/2025-26/104" if "2025" in user_txt else "9%"
+            return types.SimpleNamespace(
+                model="gemma4:e4b",
+                choices=[types.SimpleNamespace(message=types.SimpleNamespace(content=ans))],
+                usage=types.SimpleNamespace(
+                    prompt_tokens=50, completion_tokens=10, prompt_tokens_details=None
+                ),
+            )
+
+    class FakeOpenAI:
+        def __init__(self, **_: Any) -> None:
+            self.chat = types.SimpleNamespace(completions=FakeCompletions())
+
+    import openai
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    res_router = runner.invoke(
+        app,
+        [
+            "run",
+            "--suite",
+            "starter",
+            "--dataset",
+            str(ws / "suites" / "starter" / "cases.jsonl"),
+            "--model",
+            "router:local-gemma4",
+            "--config",
+            str(cfg),
+            "--results-root",
+            str(ws / "res_router"),
+        ],
+    )
+    assert res_router.exit_code == 0, res_router.stdout
+    assert "normalized_regulatory_scorer: 1.0000" in res_router.stdout
+
+
+def test_cli_gate_skip_if_unchanged(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    repo = tmp_path / "git_gate"
+    res_init = runner.invoke(app, ["init", str(repo), "--suite-name", "starter"])
+    assert res_init.exit_code == 0
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "t@example.com"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-m", "base"], cwd=repo, check=True, capture_output=True)
+    base_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    (repo / "README.md").write_text("docs update\n", encoding="utf-8")
+    subprocess.run(["git", "add", "README.md"], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-m", "readme"], cwd=repo, check=True, capture_output=True)
+
+    monkeypatch.chdir(repo)
+    run_res = runner.invoke(
+        app,
+        [
+            "run",
+            "--suite",
+            "starter",
+            "--dataset",
+            str(repo / "suites" / "starter" / "cases.jsonl"),
+            "--results-root",
+            str(repo / "res"),
+        ],
+    )
+    assert run_res.exit_code == 0
+    rdir = next((repo / "res" / "starter").iterdir())
+    summary = repo / "summary.md"
+
+    skip_res = runner.invoke(
+        app,
+        [
+            "gate",
+            "--config",
+            str(repo / "holdout.toml"),
+            "--base-dir",
+            str(rdir),
+            "--head-dir",
+            str(rdir),
+            "--base-ref",
+            base_sha,
+            "--skip-if-unchanged",
+            "--summary-file",
+            str(summary),
+        ],
+    )
+    assert skip_res.exit_code == 0
+    assert "SKIP" in summary.read_text(encoding="utf-8")
+
+
+def test_cli_calibrate_auto_discovers_sharded_judges(tmp_path: Path) -> None:
+    import json
+    from datetime import UTC, datetime
+
+    from typer.testing import CliRunner
+
+    from holdout.cli import app
+    from holdout.schemas.c2 import HumanLabelRecord, JudgeVerdictRecord
+    from holdout.scorers.calibrated_judge import judge_prompt_sha256
+
+    labels_path = tmp_path / "labels.jsonl"
+    verdicts_dir = tmp_path / "verdicts"
+    verdicts_dir.mkdir()
+    out_dir = tmp_path / "records"
+    report_md = tmp_path / "calibration-report.md"
+    ts = datetime.now(UTC)
+
+    labels_rows: list[str] = []
+    verdict_a: list[str] = []
+    verdict_b: list[str] = []
+    sha_corr = judge_prompt_sha256("correctness")
+    sha_grnd = judge_prompt_sha256("groundedness")
+
+    for idx in range(10):
+        gold = "pass" if idx < 5 else "fail"
+        iid_c = f"cal-c-{idx:02d}"
+        iid_g = f"cal-g-{idx:02d}"
+        labels_rows.append(
+            HumanLabelRecord(
+                item_id=iid_c,
+                cluster_id=f"c-{idx // 2}",
+                rater_id="r1",
+                dimension="correctness",
+                verdict=gold,  # type: ignore[arg-type]
+                rubric_version="v1",
+                label_set_version="v1",
+                sitting_id="s1",
+                labeled_at=ts,
+            ).model_dump_json()
+        )
+        labels_rows.append(
+            HumanLabelRecord(
+                item_id=iid_g,
+                cluster_id=f"g-{idx // 2}",
+                rater_id="r1",
+                dimension="groundedness",
+                verdict=gold,  # type: ignore[arg-type]
+                rubric_version="v1",
+                label_set_version="v1",
+                sitting_id="s2",
+                labeled_at=ts,
+            ).model_dump_json()
+        )
+        verdict_a.append(
+            JudgeVerdictRecord(
+                item_id=iid_c,
+                judge_alias="judge-a",
+                resolved_model_id="gemma4:e4b",
+                prompt_sha256=sha_corr,
+                dimension="correctness",
+                variant="canonical",
+                verdict=gold,  # type: ignore[arg-type]
+                rationale="ok",
+                input_tokens=50,
+                output_tokens=10,
+                cost_inr=0.0,
+                judged_at=ts,
+            ).model_dump_json()
+        )
+        verdict_b.append(
+            JudgeVerdictRecord(
+                item_id=iid_g,
+                judge_alias="judge-b",
+                resolved_model_id="qwen3:8b",
+                prompt_sha256=sha_grnd,
+                dimension="groundedness",
+                variant="canonical",
+                verdict=gold,  # type: ignore[arg-type]
+                rationale="ok",
+                input_tokens=50,
+                output_tokens=10,
+                cost_inr=0.0,
+                judged_at=ts,
+            ).model_dump_json()
+        )
+
+    labels_path.write_text("\n".join(labels_rows) + "\n", encoding="utf-8")
+    (verdicts_dir / "judge-a_correctness_p01.jsonl").write_text(
+        "\n".join(verdict_a) + "\n", encoding="utf-8"
+    )
+    (verdicts_dir / "judge-b_groundedness_p01.jsonl").write_text(
+        "\n".join(verdict_b) + "\n", encoding="utf-8"
+    )
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "calibrate",
+            "--labels-path",
+            str(labels_path),
+            "--verdicts-path",
+            str(verdicts_dir),
+            "--disagreements-path",
+            str(tmp_path / "missing_disagreements.jsonl"),
+            "--out-dir",
+            str(out_dir),
+            "--report-md",
+            str(report_md),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert (out_dir / "judge-a-correctness-v1.json").exists()
+    assert (out_dir / "judge-b-groundedness-v1.json").exists()
+    assert (
+        json.loads((out_dir / "judge-a-correctness-v1.json").read_text())["kappa"]["value"] == 1.0
+    )

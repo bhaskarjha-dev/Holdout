@@ -28,12 +28,18 @@ from holdout.calibrate.calibration import (
 )
 from holdout.evidence.generator import generate_evidence_report
 from holdout.exporters.promptfoo import export_cases_to_promptfoo
-from holdout.gate.engine import evaluate_gate, load_base_gate_config, render_gate_markdown
+from holdout.gate.engine import (
+    evaluate_gate,
+    find_relevant_changed_files,
+    load_base_gate_config,
+    render_gate_markdown,
+)
 from holdout.online.batch import promote_feedback_batch
 from holdout.power.simulator import (
     NoiseProfile,
     noise_profile_from_calibration,
     run_power_simulation,
+    run_real_mutant_validations,
 )
 from holdout.runner.inspect_adapter import current_git_sha, load_c2_cases
 from holdout.schemas.c2 import (
@@ -179,13 +185,25 @@ def run(
     dimension: Dimension = typer.Option(
         "correctness", help="Judge dimension for calibrated_judge: correctness|groundedness"
     ),
+    config: Path | None = typer.Option(
+        None, help="Optional holdout.toml for preflight max_run_list_cost_inr enforcement"
+    ),
+    ignore_cost_cap: bool = typer.Option(
+        False, help="Skip preflight list-cost cap check before launching live runs"
+    ),
 ) -> None:
     """Run an Inspect AI evaluation suite and emit C2 results.json + samples.jsonl."""
     from inspect_ai.scorer import Scorer
     from inspect_ai.solver import Solver, generate, system_message
 
-    from holdout.runner.inspect_adapter import fixture_prediction_solver, run_suite_with_inspect
-    from holdout.schemas.c2 import CalibrationRef
+    from holdout.runner.inspect_adapter import (
+        estimate_preflight_cost_inr,
+        fixture_prediction_solver,
+        router_prediction_solver,
+        run_suite_with_inspect,
+    )
+    from holdout.schemas.c2 import CalibrationRef, GateConfig
+    from holdout.schemas.consumed import ModelsConfig, PricesTable
     from holdout.scorers.c4_trajectory import c4_trajectory_scorer
     from holdout.scorers.calibrated_judge import calibrated_judge_scorer, load_verified_calibration
     from holdout.scorers.deterministic import (
@@ -238,13 +256,62 @@ def run(
         active_scorers = scorer_map[scorer_kind]
 
     use_mock = model == "offline-fixture"
-    inspect_model = "mockllm/model" if use_mock else model
+    models_cfg = (
+        ModelsConfig.from_yaml_path("models.yaml") if Path("models.yaml").exists() else None
+    )
+    prices_tbl = (
+        PricesTable.from_yaml_path("prices.yaml")
+        if Path("prices.yaml").exists()
+        else PricesTable(as_of_date="2026-11-28", usd_to_inr=84.5, models={})
+    )
+
+    router_alias: str | None = None
+    if model.startswith("router:"):
+        router_alias = model.removeprefix("router:")
+    elif models_cfg is not None and model in models_cfg.aliases:
+        router_alias = model
+
+    if router_alias is not None:
+        if models_cfg is None or router_alias not in models_cfg.aliases:
+            raise typer.BadParameter(f"Unknown router alias '{router_alias}' in models.yaml")
+        resolved_model_label = models_cfg.aliases[router_alias].model
+        inspect_model = "mockllm/model"
+    else:
+        resolved_model_label = "deterministic-baseline" if use_mock else model
+        inspect_model = "mockllm/model" if use_mock else model
+
+    # Pre-flight list-cost cap check prior to live inference
+    cfg_path = config or Path(f"suites/{suite}/holdout.toml")
+    if not use_mock and not ignore_cost_cap and cfg_path.exists():
+        gate_cfg = GateConfig.from_toml_path(cfg_path)
+        max_run_cost = gate_cfg.budgets.max_run_list_cost_inr
+        if max_run_cost is not None:
+            n_cases = len(load_c2_cases(ds_path))
+            projected = estimate_preflight_cost_inr(
+                n_cases=n_cases,
+                epochs=epochs,
+                model_id=resolved_model_label.split("/")[-1],
+                prices=prices_tbl,
+            )
+            if projected > max_run_cost:
+                console.print(
+                    f"[red]Pre-flight list-cost cap exceeded[/red]: projected INR {projected:.4f} > max_run_list_cost_inr={max_run_cost:.4f}"
+                )
+                raise typer.Exit(code=1)
+
     if use_mock:
         solver_impl: Solver | list[Solver] = (
             extractive_baseline_solver()
             if suite == "indiafinbench"
             else fixture_prediction_solver()
         )
+    elif router_alias is not None:
+        sys_prompt = (
+            INDIAFINBENCH_SYSTEM_PROMPT
+            if suite == "indiafinbench"
+            else "Answer concisely using verified regulatory context."
+        )
+        solver_impl = router_prediction_solver(alias=router_alias, system_prompt=sys_prompt)
     else:
         sys_prompt = (
             INDIAFINBENCH_SYSTEM_PROMPT
@@ -270,7 +337,7 @@ def run(
         scorers=active_scorers,
         solver_impl=solver_impl,
         model=inspect_model,
-        model_aliases={"default": "deterministic-baseline" if use_mock else model},
+        model_aliases={"default": resolved_model_label},
         epochs=epochs,
         results_root=results_root,
         judged_metrics=judged_metrics,
@@ -315,9 +382,25 @@ def gate(
     calibration_dir: Path | None = typer.Option(
         Path("calibration/records"), help="Calibration records dir"
     ),
+    skip_if_unchanged: bool = typer.Option(
+        False, help="Skip gate and exit 0 when no files matching relevant_globs changed vs base-ref"
+    ),
 ) -> None:
     """Run paired one-sided 5% regression gate and exit 0 (pass), 1 (block), or 2 (incomparable)."""
     gate_cfg = load_base_gate_config(config, base_ref=base_ref)
+    if skip_if_unchanged and base_ref:
+        changed = find_relevant_changed_files(gate_cfg.gate.relevant_globs, base_ref=base_ref)
+        if not changed:
+            msg = (
+                f"## Holdout Gate Verdict: `SKIP` (suite `{gate_cfg.suite.name}`, exit `0`)\n\n"
+                f"No files changed matching `relevant_globs` (`{gate_cfg.gate.relevant_globs}`) vs `{base_ref}`."
+            )
+            console.print(msg)
+            if summary_file is not None:
+                summary_file.parent.mkdir(parents=True, exist_ok=True)
+                with summary_file.open("a", encoding="utf-8") as fh:
+                    fh.write(msg + "\n")
+            sys.exit(0)
     base_res = RunResults.model_validate_json(
         (base_dir / "results.json").read_text(encoding="utf-8")
     )
@@ -458,7 +541,7 @@ def label_prepare_sittings(
 @label_app.command("code-disagreements")
 def label_code_disagreements(
     labels_path: Path = typer.Option(Path("calibration/labels.jsonl")),
-    verdicts_path: Path = typer.Option(Path("calibration/verdicts.jsonl")),
+    verdicts_path: Path = typer.Option(Path("calibration/verdicts")),
     disagreements_path: Path = typer.Option(Path("calibration/disagreements.jsonl")),
     judge_alias: str = typer.Option("judge"),
     dimension: Dimension = typer.Option("correctness"),
@@ -510,13 +593,13 @@ def label_code_disagreements(
 @app.command()
 def calibrate(
     labels_path: Path = typer.Option(Path("calibration/labels.jsonl")),
-    verdicts_path: Path = typer.Option(Path("calibration/verdicts.jsonl")),
+    verdicts_path: Path = typer.Option(Path("calibration/verdicts")),
     items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
     dev_items_path: Path = typer.Option(Path("calibration/items_dev.jsonl")),
     rater2_path: Path = typer.Option(Path("calibration/rater2.jsonl")),
     disagreements_path: Path = typer.Option(Path("calibration/disagreements.jsonl")),
-    judge_alias: str = typer.Option("judge"),
-    dimension: Dimension = typer.Option("correctness"),
+    judge_alias: str | None = typer.Option(None),
+    dimension: Dimension | None = typer.Option(None),
     calibration_id: str | None = typer.Option(None),
     out_dir: Path = typer.Option(Path("calibration/records")),
     report_md: Path = typer.Option(Path("docs/calibration-report.md")),
@@ -527,21 +610,36 @@ def calibrate(
         items = load_calibration_items(items_path)
         run_live_judge_calibration(
             items,
-            judge_alias=judge_alias,
-            dimension=dimension,
+            judge_alias=judge_alias or "judge",
+            dimension=dimension or "correctness",
             out_verdicts_path=verdicts_path,
         )
 
     labels = load_human_labels(labels_path)
     verdicts = load_judge_verdicts(verdicts_path)
     r2_labels = load_human_labels(rater2_path) if rater2_path.exists() else None
-    if not labels or not verdicts:
+
+    if judge_alias is not None or dimension is not None or live:
+        target_pairs: list[tuple[str, Dimension]] = [
+            (judge_alias or "judge", dimension or "correctness")
+        ]
+    else:
+        available_dims = {lbl.dimension for lbl in labels if lbl.rater_id == "r1"}
+        seen_pairs: set[tuple[str, Dimension]] = {
+            (v.judge_alias, v.dimension)
+            for v in verdicts
+            if v.variant == "canonical" and v.dimension in available_dims
+        }
+        target_pairs = sorted(seen_pairs)
+
+    if not labels or not verdicts or not target_pairs:
+        audit_dim: Dimension = dimension or "correctness"
         audit = audit_calibration_banks(dev_path=dev_items_path, test_path=items_path)
         dev_items = load_calibration_items(dev_items_path)
         dry_dir = Path(".holdout_cache/calibrate_dryrun")
         dry_dir.mkdir(parents=True, exist_ok=True)
         dry_csv = export_blind_csv(
-            [it for it in dev_items if it.dimension == dimension],
+            [it for it in dev_items if it.dimension == audit_dim],
             dry_dir / "dev_blind.csv",
             rater_id="r1",
             limit=20,
@@ -564,19 +662,24 @@ def calibrate(
         return
 
     disagreement_coding = load_disagreement_coding(disagreements_path)
-    cal_id = calibration_id or f"{judge_alias}-{dimension}-v1"
-    dossier = compute_calibration_dossier(
-        calibration_id=cal_id,
-        dimension=dimension,
-        judge_alias=judge_alias,
-        human_labels=labels,
-        judge_verdicts=verdicts,
-        disagreement_coding=disagreement_coding,
-        rater2_labels=r2_labels,
-    )
     out_dir.mkdir(parents=True, exist_ok=True)
-    out_file = out_dir / f"{cal_id}.json"
-    out_file.write_text(dossier.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    computed: list[JudgeCalibrationRecord] = []
+    for j_alias, dim in target_pairs:
+        cal_id = (
+            calibration_id if (calibration_id and len(target_pairs) == 1) else f"{j_alias}-{dim}-v1"
+        )
+        dossier = compute_calibration_dossier(
+            calibration_id=cal_id,
+            dimension=dim,
+            judge_alias=j_alias,
+            human_labels=labels,
+            judge_verdicts=verdicts,
+            disagreement_coding=disagreement_coding,
+            rater2_labels=r2_labels,
+        )
+        out_file = out_dir / f"{cal_id}.json"
+        out_file.write_text(dossier.model_dump_json(indent=2) + "\n", encoding="utf-8")
+        computed.append(dossier)
 
     all_records = [
         JudgeCalibrationRecord.model_validate_json(p.read_text(encoding="utf-8"))
@@ -585,15 +688,16 @@ def calibrate(
     report_md.parent.mkdir(parents=True, exist_ok=True)
     report_md.write_text(render_calibration_markdown(all_records), encoding="utf-8")
 
-    if dossier.human_inter_rater_kappa:
-        h = dossier.human_inter_rater_kappa
+    for dossier in computed:
+        if dossier.human_inter_rater_kappa:
+            h = dossier.human_inter_rater_kappa
+            console.print(
+                f"[bold]Human-to-Human Kappa (n={h.n}):[/bold] {h.value:.4f} [{h.ci_low:.4f}, {h.ci_high:.4f}]"
+            )
         console.print(
-            f"[bold]Human-to-Human Kappa (n={h.n}):[/bold] {h.value:.4f} [{h.ci_low:.4f}, {h.ci_high:.4f}]"
+            f"[green]Judge {dossier.calibration_id}[/green]: kappa={dossier.kappa.value:.4f} "
+            f"[LB {dossier.kappa.ci_low:.4f}], TPR={dossier.tpr:.3f}, TNR={dossier.tnr:.3f}"
         )
-    console.print(
-        f"[green]Judge {cal_id}[/green]: kappa={dossier.kappa.value:.4f} "
-        f"[LB {dossier.kappa.ci_low:.4f}], TPR={dossier.tpr:.3f}, TNR={dossier.tnr:.3f}"
-    )
 
 
 @app.command()
@@ -635,6 +739,7 @@ def power(
         drop_points=drop_points,
         n_trials=trials,
     )
+    mutants = run_real_mutant_validations()
     hl = study.headline_cell
     commit_sha = current_git_sha()
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
@@ -647,6 +752,7 @@ def power(
                 "profile": asdict(study.profile),
                 "headline_cell": asdict(hl),
                 "mde_table": [asdict(c) for c in study.mde_table],
+                "mutants": [asdict(m) for m in mutants],
                 "commit_sha": commit_sha,
             },
             indent=2,
@@ -675,6 +781,21 @@ def power(
         lines.append(
             f"| {row.n} | {row.epochs} | {row.power * 100:.1f}% | {row.false_alarm_rate * 100:.2f}% | {row.analytical_mde_80_points:.2f} |"
         )
+    if mutants:
+        lines.extend(
+            [
+                "",
+                "## Real-Mutant Gate Validation",
+                "",
+                "| Mutant | Suite | Base | Head | Delta (pts) | p-value | Decision |",
+                "|---|---|---:|---:|---:|---:|---|",
+            ]
+        )
+        for m in mutants:
+            lines.append(
+                f"| `{m.mutant_id}` | `{m.suite}` | {m.base_value:.3f} | {m.head_value:.3f} | "
+                f"{m.delta_points:+.2f} | {m.p_value:.4f} | `{m.decision}` (exit {m.exit_code}) |"
+            )
     lines.append("")
     report_md.parent.mkdir(parents=True, exist_ok=True)
     report_md.write_text("\n".join(lines), encoding="utf-8")

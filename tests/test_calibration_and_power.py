@@ -174,3 +174,41 @@ def test_real_noise_power_simulation_meets_80_power_and_5_fa() -> None:
         n_trials=600,
     )
     assert len(full.mde_table) == 8
+
+
+def test_run_real_mutant_validations_blocks_all_three(tmp_path: Path) -> None:
+    from holdout.calibrate.calibration import load_judge_verdicts
+    from holdout.power.simulator import run_real_mutant_validations
+
+    mutants = run_real_mutant_validations()
+    assert len(mutants) == 3
+    assert [m.mutant_id for m in mutants] == [
+        "extraction_inr_scale_bug",
+        "rag_top1_truncation",
+        "agent_unapproved_write_bypass",
+    ]
+    assert all(m.blocked and m.exit_code == 1 and m.decision == "block" for m in mutants)
+
+    # Verify load_judge_verdicts seamlessly aggregates multi-shard directories
+    shard_dir = tmp_path / "verdicts_shards"
+    shard_dir.mkdir()
+    ts = datetime.now(UTC).isoformat()
+    v1 = JudgeVerdictRecord(
+        item_id="i-1",
+        judge_alias="judge",
+        resolved_model_id="gemma4:e4b",
+        prompt_sha256="a" * 64,
+        dimension="correctness",
+        variant="canonical",
+        verdict="pass",
+        rationale="ok",
+        input_tokens=10,
+        output_tokens=5,
+        cost_inr=0.0,
+        judged_at=datetime.fromisoformat(ts),
+    )
+    v2 = v1.model_copy(update={"item_id": "i-2", "dimension": "groundedness"})
+    (shard_dir / "a.jsonl").write_text(v1.model_dump_json() + "\n", encoding="utf-8")
+    (shard_dir / "b.jsonl").write_text(v2.model_dump_json() + "\n", encoding="utf-8")
+    loaded = load_judge_verdicts(shard_dir)
+    assert [v.item_id for v in loaded] == ["i-1", "i-2"]

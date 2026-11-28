@@ -20,6 +20,10 @@ inputs:
     description: "Directory holding JudgeCalibrationRecord JSON files"
     required: false
     default: "calibration/records"
+  skip-if-unchanged:
+    description: "Skip gate evaluation if no files matched relevant_globs since base-ref"
+    required: false
+    default: "false"
   python-version:
     description: "Python version for uv setup"
     required: false
@@ -52,11 +56,15 @@ runs:
         INPUT_HEAD_DIR: ${{ inputs.head-dir }}
         INPUT_BASE_REF: ${{ inputs.base-ref }}
         INPUT_CAL_DIR: ${{ inputs.calibration-dir }}
+        INPUT_SKIP_UNCHANGED: ${{ inputs.skip-if-unchanged }}
       run: |
         set +e
         ARGS=(--config "$INPUT_CONFIG" --base-dir "$INPUT_BASE_DIR" --head-dir "$INPUT_HEAD_DIR" --calibration-dir "$INPUT_CAL_DIR" --summary-file "$GITHUB_STEP_SUMMARY")
         if [ -n "$INPUT_BASE_REF" ]; then
           ARGS+=(--base-ref "$INPUT_BASE_REF")
+        fi
+        if [ "$INPUT_SKIP_UNCHANGED" = "true" ]; then
+          ARGS+=(--skip-if-unchanged)
         fi
         uv run --no-sync holdout gate "${ARGS[@]}"
         CODE=$?

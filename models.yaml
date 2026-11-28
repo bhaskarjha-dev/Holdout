@@ -98,5 +98,53 @@ aliases:
     model: bge-reranker-v2-m3
     supports_sampling_params: false
     max_rpm: 600
+  local-gemma4:
+    provider: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    model: gemma4:e4b
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 120
+    max_tpm: 250000
+    max_rpd: 10000
+    fallback: local-qwen3
+  local-qwen3:
+    provider: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    model: qwen3:8b
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 120
+    max_tpm: 250000
+    max_rpd: 10000
+    fallback: local-lfm
+  local-lfm:
+    provider: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    model: lfm2.5-thinking:1.2b-q4_K_M
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 240
+    max_tpm: 250000
+    max_rpd: 10000
+  judge-local-gemma4:
+    provider: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    model: gemma4:e4b
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 120
+    max_tpm: 250000
+    max_rpd: 10000
+    fallback: judge-local-qwen3
+  judge-local-qwen3:
+    provider: openai_compat
+    base_url: http://127.0.0.1:11434/v1
+    model: qwen3:8b
+    supports_sampling_params: true
+    temperature: 0.0
+    max_rpm: 120
+    max_tpm: 250000
+    max_rpd: 10000
     max_tpm: 1000000
     max_rpd: 100000

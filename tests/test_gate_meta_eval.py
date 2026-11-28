@@ -334,3 +334,43 @@ def test_load_base_gate_config_reads_from_git_base_ref(tmp_path: Path) -> None:
     )
     loaded = load_base_gate_config(toml_path, base_ref="HEAD", repo_root=tmp_path)
     assert loaded.gate.family_alpha == pytest.approx(0.05)
+
+
+def test_find_relevant_changed_files_filters_globs(tmp_path: Path) -> None:
+    from holdout.gate.engine import find_relevant_changed_files
+
+    subprocess.run(["git", "init"], cwd=tmp_path, check=True, capture_output=True)
+    subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True)
+    subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp_path, check=True)
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "src").mkdir()
+    (tmp_path / "docs" / "notes.md").write_text("v1\n", encoding="utf-8")
+    (tmp_path / "src" / "app.py").write_text("x = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)
+    subprocess.run(["git", "commit", "-m", "base"], cwd=tmp_path, check=True, capture_output=True)
+    base_sha = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=tmp_path, text=True
+    ).strip()
+
+    # Only docs modified -> zero relevant_globs hits
+    (tmp_path / "docs" / "notes.md").write_text("v2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "docs/notes.md"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "docs only"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert (
+        find_relevant_changed_files(
+            ["src/**", "holdout.toml"], base_ref=base_sha, repo_root=tmp_path
+        )
+        == []
+    )
+
+    # Code modified -> detected cleanly
+    (tmp_path / "src" / "app.py").write_text("x = 2\n", encoding="utf-8")
+    subprocess.run(["git", "add", "src/app.py"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-m", "code change"], cwd=tmp_path, check=True, capture_output=True
+    )
+    assert find_relevant_changed_files(
+        ["src/**", "holdout.toml"], base_ref=base_sha, repo_root=tmp_path
+    ) == ["src/app.py"]

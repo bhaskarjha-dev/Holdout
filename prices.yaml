@@ -76,3 +76,24 @@ models:
     cached_per_1m_usd: 0.0
     output_per_1m_usd: 0.0
     free_tier_available: true
+  gemma4:e4b:
+    provider: local
+    input_per_1m_usd: 0.0
+    cached_per_1m_usd: 0.0
+    output_per_1m_usd: 0.0
+    free_tier_available: true
+    notes: "Local Ollama open-weight inference (zero variable token charge)"
+  qwen3:8b:
+    provider: local
+    input_per_1m_usd: 0.0
+    cached_per_1m_usd: 0.0
+    output_per_1m_usd: 0.0
+    free_tier_available: true
+    notes: "Local Ollama open-weight inference (zero variable token charge)"
+  lfm2.5-thinking:1.2b-q4_K_M:
+    provider: local
+    input_per_1m_usd: 0.0
+    cached_per_1m_usd: 0.0
+    output_per_1m_usd: 0.0
+    free_tier_available: true
+    notes: "Local Ollama compact open-weight inference (zero variable token charge)"

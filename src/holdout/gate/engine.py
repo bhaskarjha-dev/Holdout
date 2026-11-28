@@ -7,7 +7,7 @@ import subprocess
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import numpy as np
 
@@ -86,6 +86,47 @@ def load_base_gate_config(
         if proc.returncode == 0 and proc.stdout.strip():
             return GateConfig.from_toml_str(proc.stdout)
     return GateConfig.from_toml_path(config_path)
+
+
+def find_relevant_changed_files(
+    relevant_globs: list[str],
+    *,
+    base_ref: str,
+    repo_root: Path | None = None,
+) -> list[str]:
+    """Return paths changed since base_ref that match any relevant_globs entry."""
+    if not relevant_globs:
+        return []
+    root = repo_root or Path.cwd()
+    proc = subprocess.run(
+        ["git", "diff", "--name-only", f"{base_ref}...HEAD"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        proc = subprocess.run(
+            ["git", "diff", "--name-only", base_ref, "HEAD"],
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    if proc.returncode != 0:
+        return list(relevant_globs)
+
+    matched: list[str] = []
+    for raw in proc.stdout.splitlines():
+        rel_path = raw.strip().replace("\\", "/")
+        if not rel_path:
+            continue
+        p = PurePosixPath(rel_path)
+        for pattern in relevant_globs:
+            if p.match(pattern) or (pattern.endswith("/**") and rel_path.startswith(pattern[:-3])):
+                matched.append(rel_path)
+                break
+    return matched
 
 
 def _aggregate_case_scores(

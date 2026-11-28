@@ -225,3 +225,53 @@ def test_ingest_api_endpoints(tmp_path: Path) -> None:
     )
     assert otel_res.status_code == 202
     assert otel_res.json()["ingested_spans"] == 1
+
+
+def test_router_loopback_openai_compat_ollama_options(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    models_cfg = ModelsConfig.from_yaml_path("models.yaml")
+    prices = PricesTable.from_yaml_path("prices.yaml")
+    router = ModelRouter(models_cfg, prices, cache_path=tmp_path / "local.sqlite3")
+
+    captured: dict[str, Any] = {}
+
+    class FakeCompletions:
+        def create(self, **kwargs: Any) -> Any:
+            captured["kwargs"] = kwargs
+            return types.SimpleNamespace(
+                model="gemma4:e4b",
+                choices=[
+                    types.SimpleNamespace(
+                        message=types.SimpleNamespace(content='{"verdict":"pass","rationale":"ok"}')
+                    )
+                ],
+                usage=types.SimpleNamespace(
+                    prompt_tokens=30, completion_tokens=15, prompt_tokens_details=None
+                ),
+            )
+
+    class FakeOpenAI:
+        def __init__(
+            self, *, api_key: str | None = None, base_url: str | None = None, **_: Any
+        ) -> None:
+            captured["api_key"] = api_key
+            captured["base_url"] = base_url
+            self.chat = types.SimpleNamespace(completions=FakeCompletions())
+
+    import openai
+
+    monkeypatch.setattr(openai, "OpenAI", FakeOpenAI)
+    resp = router.generate(
+        alias="judge-local-gemma4",
+        system_prompt="Return JSON.",
+        user_prompt="15d",
+        use_cache=False,
+    )
+    assert captured["api_key"] == "ollama"
+    assert "11434" in str(captured["base_url"])
+    assert captured["kwargs"]["extra_body"] == {"reasoning": {"effort": "none"}}
+    assert resp.cost_inr == 0.0
+    assert resp.resolved_model_id == "gemma4:e4b"

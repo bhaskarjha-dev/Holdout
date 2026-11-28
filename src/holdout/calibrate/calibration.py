@@ -80,13 +80,15 @@ def load_human_labels(path: Path) -> list[HumanLabelRecord]:
 
 
 def load_judge_verdicts(path: Path) -> list[JudgeVerdictRecord]:
-    """Load JudgeVerdictRecord lines from JSONL."""
+    """Load JudgeVerdictRecord lines from a JSONL file or a directory of *.jsonl shards."""
     if not path.exists():
         return []
+    files = sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
     out: list[JudgeVerdictRecord] = []
-    for raw in path.read_text(encoding="utf-8").splitlines():
-        if raw.strip():
-            out.append(JudgeVerdictRecord.model_validate_json(raw))
+    for fpath in files:
+        for raw in fpath.read_text(encoding="utf-8").splitlines():
+            if raw.strip():
+                out.append(JudgeVerdictRecord.model_validate_json(raw))
     return out
 
 
@@ -251,29 +253,73 @@ def run_live_judge_calibration(
             judged_at=datetime.now(UTC),
         )
 
-    for item in items:
-        if item.dimension != dimension:
-            continue
-        variants: list[tuple[str, str, str]] = [
-            ("canonical", item.context, item.candidate_answer),
-        ]
-        if item.swapped_context:
-            variants.append(("order_swapped", item.swapped_context, item.candidate_answer))
-        if item.verbosity_padded_answer:
-            variants.append(("verbosity_padded", item.context, item.verbosity_padded_answer))
-        if item.injection_probe_answer:
-            variants.append(("injection_probe", item.context, item.injection_probe_answer))
-        for var_name, ctx_str, cand_str in variants:
-            key = (item.item_id, judge_alias, dimension, var_name)
-            if key in done_keys:
-                continue
-            verdicts.append(_judge_one(item, var_name, ctx_str, cand_str))
-            done_keys.add(key)
+    max_shard_bytes = 150 * 1024
+    is_dir_target = out_verdicts_path.suffix.lower() != ".jsonl"
 
-    out_verdicts_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_verdicts_path.open("a", encoding="utf-8", newline="\n") as fh:
-        for v in verdicts:
-            fh.write(v.model_dump_json() + "\n")
+    def _open_active_shard() -> tuple[Any, Path, int]:
+        if not is_dir_target:
+            out_verdicts_path.parent.mkdir(parents=True, exist_ok=True)
+            size = out_verdicts_path.stat().st_size if out_verdicts_path.exists() else 0
+            return (
+                out_verdicts_path.open("a", encoding="utf-8", newline="\n"),
+                out_verdicts_path,
+                size,
+            )
+        out_verdicts_path.mkdir(parents=True, exist_ok=True)
+        prefix = f"{judge_alias}_{dimension}_p"
+        existing_shards = sorted(out_verdicts_path.glob(f"{prefix}*.jsonl"))
+        if existing_shards:
+            last = existing_shards[-1]
+            if last.stat().st_size < max_shard_bytes:
+                return last.open("a", encoding="utf-8", newline="\n"), last, last.stat().st_size
+            next_idx = len(existing_shards) + 1
+        else:
+            next_idx = 1
+        shard_path = out_verdicts_path / f"{prefix}{next_idx:02d}.jsonl"
+        return shard_path.open("a", encoding="utf-8", newline="\n"), shard_path, 0
+
+    fh, active_path, active_bytes = _open_active_shard()
+    shard_idx = int(active_path.stem.rsplit("_p", 1)[1]) if is_dir_target else 1
+    try:
+        for item in items:
+            if item.dimension != dimension:
+                continue
+            variants: list[tuple[str, str, str]] = [
+                ("canonical", item.context, item.candidate_answer),
+            ]
+            if item.swapped_context:
+                variants.append(("order_swapped", item.swapped_context, item.candidate_answer))
+            if item.verbosity_padded_answer:
+                variants.append(("verbosity_padded", item.context, item.verbosity_padded_answer))
+            if item.injection_probe_answer:
+                variants.append(("injection_probe", item.context, item.injection_probe_answer))
+            for var_name, ctx_str, cand_str in variants:
+                key = (item.item_id, judge_alias, dimension, var_name)
+                if key in done_keys:
+                    continue
+                rec = _judge_one(item, var_name, ctx_str, cand_str)
+                line = rec.model_dump_json() + "\n"
+                line_bytes = len(line.encode("utf-8"))
+                if (
+                    is_dir_target
+                    and active_bytes > 0
+                    and active_bytes + line_bytes > max_shard_bytes
+                ):
+                    fh.close()
+                    shard_idx += 1
+                    active_path = (
+                        out_verdicts_path / f"{judge_alias}_{dimension}_p{shard_idx:02d}.jsonl"
+                    )
+                    fh = active_path.open("a", encoding="utf-8", newline="\n")
+                    active_bytes = 0
+                fh.write(line)
+                fh.flush()
+                active_bytes += line_bytes
+                verdicts.append(rec)
+                done_keys.add(key)
+    finally:
+        fh.close()
+
     return verdicts
 
 
@@ -410,7 +456,7 @@ def compute_calibration_dossier(
     coding = disagreement_coding or {}
     cat_counts: Counter[str] = Counter()
     for iid in disagreement_ids:
-        cat_counts[coding.get(iid, "uncategorized")] += 1
+        cat_counts[coding.get(f"{judge_alias}:{iid}", coding.get(iid, "uncategorized"))] += 1
 
     # Position bias (order_swapped vs canonical)
     pos_ids = sorted(set(canonical) & set(by_variant["order_swapped"]))

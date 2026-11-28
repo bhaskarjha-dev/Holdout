@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 import subprocess
@@ -143,6 +144,68 @@ def fixture_prediction_solver(*, field: str = "fixture_prediction") -> Solver:
     return solve
 
 
+def estimate_preflight_cost_inr(
+    *,
+    n_cases: int,
+    epochs: int,
+    model_id: str,
+    prices: PricesTable,
+    avg_input_tokens: int = 450,
+    avg_output_tokens: int = 160,
+) -> float:
+    """Estimate upper-bound INR list cost before launching a live suite run."""
+    _, per_call_inr = prices.compute_cost(
+        model_id,
+        input_tokens=avg_input_tokens,
+        output_tokens=avg_output_tokens,
+        cached_tokens=0,
+    )
+    return round(per_call_inr * max(0, n_cases) * max(1, epochs), 6)
+
+
+@solver
+def router_prediction_solver(
+    *,
+    alias: str,
+    system_prompt: str = "",
+    router: Any | None = None,
+    seed: int = 42,
+) -> Solver:
+    """Inspect AI solver delegating generation through Holdout's C5 ModelRouter."""
+    from holdout.providers.router import ModelRouter
+
+    holder: list[ModelRouter] = []
+    if router is not None:
+        holder.append(router)
+
+    async def solve(state: Any, generate: Any) -> Any:
+        _ = generate
+        if not holder:
+            holder.append(ModelRouter.from_repo_files())
+        active_router = holder[0]
+        epoch_val = int(getattr(state, "epoch", 1) or 1)
+        resp = await asyncio.to_thread(
+            active_router.generate,
+            alias=alias,
+            system_prompt=system_prompt,
+            user_prompt=state.input_text,
+            epoch_seed=seed + epoch_val - 1,
+            case_id=str(getattr(state, "sample_id", "")),
+        )
+        state.output.completion = resp.text
+        state.messages.append(ChatMessageAssistant(content=resp.text))
+        if isinstance(state.metadata, dict):
+            state.metadata["router_usage"] = {
+                "model_id": resp.resolved_model_id,
+                "input_tokens": resp.input_tokens,
+                "cached_tokens": resp.cached_tokens,
+                "output_tokens": resp.output_tokens,
+            }
+        return state
+
+    return solve
+
+
 def _score_to_float(val: Any) -> float:
     if isinstance(val, (int, float)):
         return float(val)
@@ -235,9 +298,9 @@ def evallog_to_c2(
             cost_usd += usd
             cost_inr += inr
 
-        # Allow offline/fixture traces to carry simulated token accounting if model_usage is empty
-        if in_tok == 0 and isinstance(sample.metadata, dict) and "fixture_usage" in sample.metadata:
-            fu = sample.metadata["fixture_usage"]
+        # Allow local router or offline fixture traces to carry token accounting when model_usage is empty
+        if in_tok == 0 and isinstance(sample.metadata, dict):
+            fu = sample.metadata.get("router_usage") or sample.metadata.get("fixture_usage")
             if isinstance(fu, dict):
                 in_tok = int(fu.get("input_tokens", 0))
                 cached_tok = int(fu.get("cached_tokens", 0))

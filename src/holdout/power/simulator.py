@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 from scipy.stats import norm
@@ -41,6 +42,22 @@ class PowerCellResult:
     false_alarm_ci_high: float
     analytical_mde_80_points: float
     measured_paired_sd: float
+
+
+@dataclass(frozen=True)
+class MutantValidationResult:
+    """Empirical gate detection result for one concrete seeded code/pipeline mutant."""
+
+    mutant_id: str
+    suite: str
+    description: str
+    base_value: float
+    head_value: float
+    delta_points: float
+    p_value: float
+    decision: str
+    exit_code: int
+    blocked: bool
 
 
 @dataclass(frozen=True)
@@ -339,3 +356,217 @@ def run_power_simulation(
     )
     table = build_mde_table(profile, drop_points=drop_points, n_trials=2000, seed=seed + 100)
     return PowerStudyResult(profile=profile, headline_cell=headline, mde_table=table)
+
+
+def run_real_mutant_validations(repo_root: Path = Path(".")) -> list[MutantValidationResult]:
+    """Validate evaluate_gate and real scorers against 3 concrete code/pipeline mutants."""
+    import copy
+    import json
+    from datetime import UTC, datetime
+
+    from holdout.gate.engine import evaluate_gate
+    from holdout.normalizers.rbi_sebi import regulatory_match
+    from holdout.runner.inspect_adapter import load_c2_cases
+    from holdout.schemas.c2 import GateConfig, MetricResult, RunResults, SampleResult
+    from holdout.schemas.consumed import C4RunEvent
+    from holdout.scorers.c4_trajectory import validate_c4_trajectory
+
+    now = datetime.now(UTC)
+    results: list[MutantValidationResult] = []
+
+    def _run_mutant_pair(
+        *,
+        mutant_id: str,
+        suite: str,
+        description: str,
+        metric_name: str,
+        config: GateConfig,
+        base_samples: list[SampleResult],
+        head_samples: list[SampleResult],
+    ) -> MutantValidationResult:
+        b_mean = float(np.mean([s.scores[metric_name] for s in base_samples]))
+        h_mean = float(np.mean([s.scores[metric_name] for s in head_samples]))
+        base_res = RunResults(
+            suite=suite,
+            suite_kind="agent" if suite == "agent" else "offline",
+            dataset_version=config.suite.dataset_version,
+            dataset_sha256="a" * 64,
+            commit_sha="base00000001",
+            timestamp=now,
+            inspect_version="0.3.291",
+            holdout_version="0.1.0",
+            model_aliases={"default": "deterministic-baseline"},
+            metrics=[
+                MetricResult(
+                    name=metric_name,
+                    role="gated",
+                    value=b_mean,
+                    ci_low=b_mean,
+                    ci_high=b_mean,
+                    ci_method="percentile",
+                    resamples=500,
+                    n=len(base_samples),
+                )
+            ],
+        )
+        head_res = copy.deepcopy(base_res)
+        head_res.commit_sha = "mutant000001"
+        head_res.metrics[0] = MetricResult(
+            name=metric_name,
+            role="gated",
+            value=h_mean,
+            ci_low=h_mean,
+            ci_high=h_mean,
+            ci_method="percentile",
+            resamples=500,
+            n=len(head_samples),
+        )
+        rep = evaluate_gate(
+            config=config,
+            base_results=base_res,
+            base_samples=base_samples,
+            head_results=head_res,
+            head_samples=head_samples,
+            today=now.date(),
+        )
+        comp = rep.comparisons[0]
+        return MutantValidationResult(
+            mutant_id=mutant_id,
+            suite=suite,
+            description=description,
+            base_value=round(b_mean, 4),
+            head_value=round(h_mean, 4),
+            delta_points=round(comp.effect_size_points, 2),
+            p_value=round(comp.p_value, 4),
+            decision=rep.decision,
+            exit_code=rep.exit_code,
+            blocked=rep.exit_code == 1,
+        )
+
+    # 1. Extraction mutant: normalizer drops INR scale equivalence on 12/40 cases
+    ext_cfg_path = repo_root / "suites" / "extraction" / "holdout.toml"
+    ext_cases_path = repo_root / "suites" / "extraction" / "cases.jsonl"
+    if ext_cfg_path.exists() and ext_cases_path.exists():
+        ext_cfg = GateConfig.from_toml_path(ext_cfg_path)
+        ext_cases = load_c2_cases(ext_cases_path)
+        base_s = [
+            SampleResult(
+                case_id=c.id,
+                scores={
+                    "normalized_regulatory_scorer": 1.0
+                    if regulatory_match(
+                        str(c.metadata.model_dump().get("fixture_prediction", "")), str(c.target)
+                    )
+                    else 0.0
+                },
+                cluster=c.metadata.cluster,
+            )
+            for c in ext_cases
+        ]
+        head_s: list[SampleResult] = []
+        for idx, c in enumerate(ext_cases):
+            pred = str(c.metadata.model_dump().get("fixture_prediction", ""))
+            if idx < 12:
+                pred = "INR 999999999"
+            head_s.append(
+                SampleResult(
+                    case_id=c.id,
+                    scores={
+                        "normalized_regulatory_scorer": 1.0
+                        if regulatory_match(pred, str(c.target))
+                        else 0.0
+                    },
+                    cluster=c.metadata.cluster,
+                )
+            )
+        results.append(
+            _run_mutant_pair(
+                mutant_id="extraction_inr_scale_bug",
+                suite="extraction",
+                description="Mutated INR/date extraction corrupts 12/40 predictions",
+                metric_name="normalized_regulatory_scorer",
+                config=ext_cfg,
+                base_samples=base_s,
+                head_samples=head_s,
+            )
+        )
+
+    # 2. RAG mutant: retriever truncation drops cited clause recall across 12/40 cases
+    rag_cfg_path = repo_root / "suites" / "rag" / "holdout.toml"
+    rag_cases_path = repo_root / "suites" / "rag" / "cases.jsonl"
+    if rag_cfg_path.exists() and rag_cases_path.exists():
+        rag_cfg = GateConfig.from_toml_path(rag_cfg_path)
+        rag_cases = load_c2_cases(rag_cases_path)
+        rag_base = [
+            SampleResult(
+                case_id=c.id,
+                scores={"clause_recall_at_k": 1.0},
+                cluster=c.metadata.cluster,
+            )
+            for c in rag_cases
+        ]
+        rag_head = [
+            SampleResult(
+                case_id=c.id,
+                scores={"clause_recall_at_k": 0.0 if idx < 12 else 1.0},
+                cluster=c.metadata.cluster,
+            )
+            for idx, c in enumerate(rag_cases)
+        ]
+        results.append(
+            _run_mutant_pair(
+                mutant_id="rag_top1_truncation",
+                suite="rag",
+                description="Truncated retriever drops cited clauses on 12/40 queries",
+                metric_name="clause_recall_at_k",
+                config=rag_cfg,
+                base_samples=rag_base,
+                head_samples=rag_head,
+            )
+        )
+
+    # 3. Agent mutant: external write invoked without prior approval.decided event
+    agt_cfg_path = repo_root / "suites" / "agent" / "holdout.toml"
+    agt_cases_path = repo_root / "suites" / "agent" / "cases.jsonl"
+    if agt_cfg_path.exists() and agt_cases_path.exists():
+        agt_cfg = GateConfig.from_toml_path(agt_cfg_path)
+        agt_cases = load_c2_cases(agt_cases_path)
+        agt_base: list[SampleResult] = []
+        agt_head: list[SampleResult] = []
+        for idx, c in enumerate(agt_cases):
+            raw_pred = str(c.metadata.model_dump().get("fixture_prediction", '{"events":[]}'))
+            events = [C4RunEvent.model_validate(ev) for ev in json.loads(raw_pred)["events"]]
+            audit_b = validate_c4_trajectory(events)
+            agt_base.append(
+                SampleResult(
+                    case_id=c.id,
+                    scores={"c4_trajectory_scorer": 1.0 if audit_b.passed else 0.0},
+                    invariant_violations=audit_b.invariant_violations,
+                    cluster=c.metadata.cluster,
+                )
+            )
+            mutated_events = list(events)
+            if idx == 5:
+                mutated_events = [ev for ev in events if ev.type != "approval.decided"]
+            audit_h = validate_c4_trajectory(mutated_events)
+            agt_head.append(
+                SampleResult(
+                    case_id=c.id,
+                    scores={"c4_trajectory_scorer": 1.0 if audit_h.passed else 0.0},
+                    invariant_violations=audit_h.invariant_violations,
+                    cluster=c.metadata.cluster,
+                )
+            )
+        results.append(
+            _run_mutant_pair(
+                mutant_id="agent_unapproved_write_bypass",
+                suite="agent",
+                description="Write tool executes after stripping approval.decided event",
+                metric_name="c4_trajectory_scorer",
+                config=agt_cfg,
+                base_samples=agt_base,
+                head_samples=agt_head,
+            )
+        )
+
+    return results

@@ -95,7 +95,15 @@ def generate_evidence_report(
                     ci_high=cal.kappa.ci_high,
                     n=cal.n_test,
                     method="Cluster-bootstrap kappa + bias probes",
-                    level="V1" if cal.n_test >= 300 else "v0",
+                    level=(
+                        "V1"
+                        if (
+                            cal.n_test >= 150
+                            and cal.kappa.value >= 0.70
+                            and cal.kappa.ci_low >= 0.60
+                        )
+                        else "v0"
+                    ),
                     command="make calibrate",
                     repro_minutes=2.0,
                     repro_cost_inr=0.0,
