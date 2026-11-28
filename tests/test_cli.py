@@ -377,6 +377,11 @@ def test_cli_calibrate_offline_phase_a_dryrun(
     assert "Phase A offline check" in result.output
     assert (tmp_path / ".holdout_cache" / "calibrate_dryrun" / "dev_blind.csv").exists()
 
+    from holdout.calibrate import audit_calibration_banks
+
+    audit = audit_calibration_banks(dev_path=dev_items, test_path=test_items)
+    assert audit["test_dimensions"] == {"correctness": 150, "groundedness": 150}
+
 
 def test_cli_calibrate_loads_disagreements_jsonl(tmp_path: Path) -> None:
     import json

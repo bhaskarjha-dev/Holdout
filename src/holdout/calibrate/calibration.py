@@ -660,6 +660,18 @@ def audit_calibration_banks(*, dev_path: Path, test_path: Path) -> dict[str, Any
         raise ValueError(f"Unbalanced test dimensions in {test_path}: {dict(test_dims)}")
     if len(test_strata) < 8:
         raise ValueError(f"Expected >= 8 failure strata, found {len(test_strata)}")
+    for dim_name in ("correctness", "groundedness"):
+        dim_strata = Counter(
+            it.failure_mode_stratum for it in test_items if it.dimension == dim_name
+        )
+        if len(dim_strata) < 8:
+            raise ValueError(
+                f"Dimension {dim_name} missing strata in {test_path}: {dict(dim_strata)}"
+            )
+        if dim_strata.get("nominal", 0) < 30:
+            raise ValueError(
+                f"Dimension {dim_name} has too few nominal items for stable kappa: {dict(dim_strata)}"
+            )
     if swapped_n < 300 or padded_n < 100 or inj_n < 20:
         raise ValueError(
             f"Incomplete bias probes (swapped={swapped_n}, padded={padded_n}, inj={inj_n})"
