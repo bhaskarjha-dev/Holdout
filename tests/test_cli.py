@@ -271,6 +271,8 @@ def test_cli_repro_indiafinbench(tmp_path: Path) -> None:
     comp = json.loads(out_repro.read_text(encoding="utf-8"))
     assert comp["paired_models_for_rank"] == 2
     assert comp["spearman_rho"] == pytest.approx(-1.0)
+    assert comp["models"][0]["judge_calibration_id"] == "judge-v1"
+    assert comp["models"][0]["judge_model"] == "gemini-3.8-flash"
 
 
 def test_run_suite_with_inspect_requires_explicit_solver_for_live_model(

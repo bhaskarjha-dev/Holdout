@@ -17,6 +17,8 @@ from opentelemetry import trace
 from holdout.schemas.consumed import ModelAliasEntry, ModelsConfig, PricesTable
 from holdout.telemetry import record_genai_usage, start_genai_span
 
+_LOCAL_COMPAT_LOCK = threading.Lock()
+
 
 def _sha256_text(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -313,7 +315,7 @@ class ModelRouter:
         if entry.provider in ("openai", "openai_compat"):
             import openai
 
-            client_oai = openai.OpenAI(api_key=api_key, base_url=entry.base_url, timeout=120.0)
+            client_oai = openai.OpenAI(api_key=api_key, base_url=entry.base_url, timeout=180.0)
             messages: list[dict[str, str]] = []
             if system_prompt:
                 messages.append({"role": "system", "content": system_prompt})
@@ -335,7 +337,11 @@ class ModelRouter:
                         "schema": response_schema,
                     },
                 }
-            comp = client_oai.chat.completions.create(**kwargs_oai)
+            if is_local_compat:
+                with _LOCAL_COMPAT_LOCK:
+                    comp = client_oai.chat.completions.create(**kwargs_oai)
+            else:
+                comp = client_oai.chat.completions.create(**kwargs_oai)
             content = comp.choices[0].message.content or ""
             usage_oai = getattr(comp, "usage", None)
             in_tok = int(getattr(usage_oai, "prompt_tokens", 0) or 0)

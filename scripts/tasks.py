@@ -48,7 +48,11 @@ def main() -> None:
             cmd.append("--live")
         _run(cmd)
     elif target == "power":
-        _run(["uv", "run", "--no-sync", "holdout", "power"])
+        cmd = ["uv", "run", "--no-sync", "holdout", "power"]
+        cal_file = Path("calibration/records/judge-local-gemma4-correctness-v1.json")
+        if cal_file.exists():
+            cmd.extend(["--calibration-file", str(cal_file)])
+        _run(cmd)
     elif target == "taxonomy":
         _run(["uv", "run", "--no-sync", "holdout", "taxonomy"])
     elif target == "quickstart":

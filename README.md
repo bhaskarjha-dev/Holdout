@@ -54,7 +54,7 @@ See [docs/quickstart.md](docs/quickstart.md) for standalone repo setup (`holdout
 
 ## Boundaries & Non-Claims
 
-- Levels marked `v0` in the evidence table reflect offline deterministic suite baselines; local open-weight calibration dossiers (`judge-local-gemma4` and `judge-local-qwen3`, evaluated against `calibration/labels.jsonl`) are promoted to `V1`, while cloud provider comparators and full cross-family `IndiaFinBench` comparisons remain configurable via provider API keys or local OpenAI-compatible endpoints.
+- Levels marked `v0` in the evidence table reflect offline deterministic suite baselines; local open-weight calibration dossiers (`judge-local-gemma4` and `judge-local-qwen3`, evaluated against `calibration/labels.jsonl`) and the full 406-item cross-family `IndiaFinBench` evaluations (`gemma4:e4b`, `qwen3:8b`) are promoted to `V1`, while optional cloud provider comparators remain configurable via provider API keys.
 - Second-rater human agreement (`r2`) and external registry listings are reported only after independent completion.
 - All tenant names (`tenant_a` through `tenant_e`) and internal compliance records are synthetic test fixtures.
 - Minimum detectable effect (`MDE80`) and Monte Carlo power (`>= 80%` detection of a 5-point drop at `<= 5%` false alarms) hold for the stated suite size `n`, epoch count, and measured noise profile; smaller or noisier suites display their wider MDE explicitly.

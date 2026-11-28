@@ -940,16 +940,19 @@ def repro_indiafinbench(
         rr = RunResults.model_validate_json(rpath.read_text(encoding="utf-8"))
         model_label = ", ".join(sorted(set(rr.model_aliases.values()))) or rpath.parent.name
         m_map = {m.name: m.value for m in rr.metrics}
+        judge_metric = next((m for m in rr.metrics if m.name == "calibrated_judge_scorer"), None)
         s_val = m_map.get("indiafinbench_strict_scorer")
         j_val = m_map.get("calibrated_judge_scorer")
-        rows_out.append(
-            {
-                "model": model_label,
-                "results_path": rpath.as_posix(),
-                "strict_score": s_val,
-                "judge_score": j_val,
-            }
-        )
+        row_entry: dict[str, object] = {
+            "model": model_label,
+            "results_path": rpath.as_posix(),
+            "strict_score": s_val,
+            "judge_score": j_val,
+        }
+        if judge_metric is not None and judge_metric.calibration_ref is not None:
+            row_entry["judge_calibration_id"] = judge_metric.calibration_ref.calibration_id
+            row_entry["judge_model"] = judge_metric.calibration_ref.resolved_model_id
+        rows_out.append(row_entry)
         if s_val is not None and j_val is not None:
             strict_vals.append(s_val)
             judge_vals.append(j_val)

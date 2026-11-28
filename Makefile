@@ -28,7 +28,7 @@ calibrate:
 	SUITE=$(SUITE) LIVE=$(LIVE) uv run --no-sync python scripts/tasks.py calibrate
 
 power:
-	uv run --no-sync holdout power
+	uv run --no-sync holdout power --calibration-file calibration/records/judge-local-gemma4-correctness-v1.json
 
 taxonomy:
 	uv run --no-sync holdout taxonomy

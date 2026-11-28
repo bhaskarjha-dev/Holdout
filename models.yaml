@@ -144,7 +144,5 @@ aliases:
     supports_sampling_params: true
     temperature: 0.0
     max_rpm: 120
-    max_tpm: 250000
-    max_rpd: 10000
     max_tpm: 1000000
     max_rpd: 100000
