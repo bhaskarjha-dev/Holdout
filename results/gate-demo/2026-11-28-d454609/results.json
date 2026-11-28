@@ -5,15 +5,15 @@
   "dataset_version": "1.0.0",
   "dataset_sha256": "99cec638ba9ffecd7a3d61117076260275d740f15e0eef9f177e7f2d389995ca",
   "commit_sha": "head-aa-pass",
-  "timestamp": "2026-11-28T06:01:01.329517Z",
+  "timestamp": "2026-11-28T07:04:11.043005Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T06-00-57-00-00_extraction_aFajtdtA2MkPiAfX9rdwM7.eval",
-  "log_sha256": "4c77b88afb19f9a49fca911833ea703a99c28a473b47e616f00b42f19ffd54bc",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T07-04-06-00-00_extraction_7czPD94H9dy5zEQQJT5aYB.eval",
+  "log_sha256": "4f7d0ee89a7fc417d508b525713fcde9a4c911c80f25c6f31ba34678add1fd57",
   "metrics": [
     {
       "name": "normalized_regulatory_scorer",
@@ -34,7 +34,7 @@
   ],
   "comparisons": [
     {
-      "base_commit": "ef053815c9a2",
+      "base_commit": "d45460949d73",
       "metric": "normalized_regulatory_scorer",
       "base_value": 1.0,
       "head_value": 0.7,

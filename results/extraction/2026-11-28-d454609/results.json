@@ -1,30 +1,30 @@
 {
   "schema_version": "1.0.0",
-  "suite": "agent",
-  "suite_kind": "agent",
+  "suite": "extraction",
+  "suite_kind": "offline",
   "dataset_version": "1.0.0",
-  "dataset_sha256": "4560cc023c6e41e259dac4b01a797d96936bbc62017646ee6dd38d18017888bd",
-  "commit_sha": "ef053815c9a2",
-  "timestamp": "2026-11-28T06:00:38.931857Z",
+  "dataset_sha256": "99cec638ba9ffecd7a3d61117076260275d740f15e0eef9f177e7f2d389995ca",
+  "commit_sha": "d45460949d73",
+  "timestamp": "2026-11-28T07:03:28.871492Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T06-00-35-00-00_agent_EqfhX8w6xft8CT7aEmPtJr.eval",
-  "log_sha256": "ecf8f516cea0eabeaaf4d430211b039946802fdc44e71d18a954fda8da7284b5",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T07-03-25-00-00_extraction_SHfQq9X7tYrndKfANijAHW.eval",
+  "log_sha256": "45a76664236ae54c6f989d22d2c670c1055f5a1dc822a04d1c2243a1b0a95174",
   "metrics": [
     {
-      "name": "c4_trajectory_scorer",
+      "name": "normalized_regulatory_scorer",
       "role": "gated",
       "value": 1.0,
       "ci_low": 1.0,
       "ci_high": 1.0,
       "ci_method": "percentile",
       "resamples": 10000,
-      "n": 10,
-      "epochs": 5,
+      "n": 40,
+      "epochs": 1,
       "seeds": [
         42
       ],
