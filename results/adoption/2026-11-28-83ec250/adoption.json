@@ -1,0 +1,40 @@
+{
+  "mode": "fixtures",
+  "generated_at": "2026-11-28T04:26:23.346349+00:00",
+  "commit_sha": "83ec25006020",
+  "verified_count": 3,
+  "total_count": 3,
+  "quickstart_seconds": 3.87,
+  "items": [
+    {
+      "repo": "bhaskarjha-dev/citeright",
+      "has_holdout_toml": true,
+      "has_permissions_empty": true,
+      "all_actions_sha_pinned": true,
+      "uses_oidc_no_fork_secrets": true,
+      "no_pull_request_target": true,
+      "passed": true,
+      "notes": "Hardened checks passed"
+    },
+    {
+      "repo": "bhaskarjha-dev/dutybound",
+      "has_holdout_toml": true,
+      "has_permissions_empty": true,
+      "all_actions_sha_pinned": true,
+      "uses_oidc_no_fork_secrets": true,
+      "no_pull_request_target": true,
+      "passed": true,
+      "notes": "Hardened checks passed"
+    },
+    {
+      "repo": "bhaskarjha-dev/generic",
+      "has_holdout_toml": true,
+      "has_permissions_empty": true,
+      "all_actions_sha_pinned": true,
+      "uses_oidc_no_fork_secrets": true,
+      "no_pull_request_target": true,
+      "passed": true,
+      "notes": "Hardened checks passed"
+    }
+  ]
+}

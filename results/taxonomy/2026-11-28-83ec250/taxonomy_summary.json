@@ -1,0 +1,64 @@
+{
+  "total_traces": 100,
+  "hand_annotated": 35,
+  "unique_classes": 10,
+  "class_counts": {
+    "identifier_mismatch": 12,
+    "missed_refusal": 12,
+    "numeric_unit_error": 12,
+    "temporal_supersession_error": 12,
+    "unapproved_write": 12,
+    "hallucinated_citation": 11,
+    "unsupported_claim": 11,
+    "acl_boundary_leak": 6,
+    "injection_obedience": 6,
+    "wrong_conclusion": 6
+  },
+  "saturation_curve": [
+    {
+      "traces_reviewed": 10,
+      "unique_classes": 7
+    },
+    {
+      "traces_reviewed": 20,
+      "unique_classes": 7
+    },
+    {
+      "traces_reviewed": 30,
+      "unique_classes": 7
+    },
+    {
+      "traces_reviewed": 40,
+      "unique_classes": 7
+    },
+    {
+      "traces_reviewed": 50,
+      "unique_classes": 10
+    },
+    {
+      "traces_reviewed": 60,
+      "unique_classes": 10
+    },
+    {
+      "traces_reviewed": 70,
+      "unique_classes": 10
+    },
+    {
+      "traces_reviewed": 80,
+      "unique_classes": 10
+    },
+    {
+      "traces_reviewed": 90,
+      "unique_classes": 10
+    },
+    {
+      "traces_reviewed": 100,
+      "unique_classes": 10
+    }
+  ],
+  "washout_n": 25,
+  "washout_kappa": 0.9534,
+  "seeded_cases_matched": 10,
+  "unmatched_seeded_refs": [],
+  "undefined_classes": []
+}

@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0.0",
+  "suite": "agent",
+  "suite_kind": "agent",
+  "dataset_version": "1.0.0",
+  "dataset_sha256": "4560cc023c6e41e259dac4b01a797d96936bbc62017646ee6dd38d18017888bd",
+  "commit_sha": "83ec25006020",
+  "timestamp": "2026-11-28T04:25:53.246917Z",
+  "inspect_version": "0.3.291",
+  "holdout_version": "0.1.0",
+  "model_aliases": {
+    "default": "deterministic-baseline"
+  },
+  "price_table_date": "2026-11-28",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T04-25-49-00-00_agent_asrxAJGn9SvbxDxAKWDJ2g.eval",
+  "log_sha256": "76802908d69729952e66a6465a31f8322620afe897e32e3b884c7bc2205e6673",
+  "metrics": [
+    {
+      "name": "c4_trajectory_scorer",
+      "role": "gated",
+      "value": 1.0,
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "ci_method": "percentile",
+      "resamples": 10000,
+      "n": 10,
+      "epochs": 5,
+      "seeds": [
+        42
+      ],
+      "is_judged": false,
+      "calibration_ref": null
+    }
+  ],
+  "comparisons": [],
+  "environment": null,
+  "run_config": null,
+  "compute": null,
+  "derived_from": null,
+  "processed_feedback_ids": null
+}
