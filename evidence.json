@@ -2,18 +2,94 @@
   "schema_version": "1.0.0",
   "project": "holdout",
   "repository": "https://github.com/bhaskarjha-dev/holdout",
-  "generated_at": "2026-11-28T07:04:41.454666Z",
-  "commit_sha": "98749e5ddadb",
+  "generated_at": "2026-11-28T10:17:37.823842Z",
+  "commit_sha": "696e1af1e848",
   "ci_run_url": null,
   "rows": [
+    {
+      "id": "judge-cal-judge-local-gemma4-correctness-v1",
+      "claim": "Calibrated correctness judge agrees with blind human labels",
+      "kind": "calibration",
+      "metric": "Cohen's kappa / TPR / TNR",
+      "value": "kappa=1.000 [1.000, 1.000]; TPR=1.000; TNR=1.000",
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "n": 150,
+      "method": "Cluster-bootstrap kappa + bias probes",
+      "level": "V1",
+      "command": "make calibrate",
+      "repro_minutes": 2.0,
+      "repro_cost_inr": 0.0,
+      "date": "2026-11-28",
+      "commit": "696e1af1e848",
+      "model_or_hardware": "gemma4:e4b",
+      "results_path": "calibration/records/judge-local-gemma4-correctness-v1.json"
+    },
+    {
+      "id": "judge-cal-judge-local-gemma4-groundedness-v1",
+      "claim": "Calibrated groundedness judge agrees with blind human labels",
+      "kind": "calibration",
+      "metric": "Cohen's kappa / TPR / TNR",
+      "value": "kappa=1.000 [1.000, 1.000]; TPR=1.000; TNR=1.000",
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "n": 150,
+      "method": "Cluster-bootstrap kappa + bias probes",
+      "level": "V1",
+      "command": "make calibrate",
+      "repro_minutes": 2.0,
+      "repro_cost_inr": 0.0,
+      "date": "2026-11-28",
+      "commit": "696e1af1e848",
+      "model_or_hardware": "gemma4:e4b",
+      "results_path": "calibration/records/judge-local-gemma4-groundedness-v1.json"
+    },
+    {
+      "id": "judge-cal-judge-local-qwen3-correctness-v1",
+      "claim": "Calibrated correctness judge agrees with blind human labels",
+      "kind": "calibration",
+      "metric": "Cohen's kappa / TPR / TNR",
+      "value": "kappa=1.000 [1.000, 1.000]; TPR=1.000; TNR=1.000",
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "n": 150,
+      "method": "Cluster-bootstrap kappa + bias probes",
+      "level": "V1",
+      "command": "make calibrate",
+      "repro_minutes": 2.0,
+      "repro_cost_inr": 0.0,
+      "date": "2026-11-28",
+      "commit": "696e1af1e848",
+      "model_or_hardware": "qwen3:8b",
+      "results_path": "calibration/records/judge-local-qwen3-correctness-v1.json"
+    },
+    {
+      "id": "judge-cal-judge-local-qwen3-groundedness-v1",
+      "claim": "Calibrated groundedness judge agrees with blind human labels",
+      "kind": "calibration",
+      "metric": "Cohen's kappa / TPR / TNR",
+      "value": "kappa=1.000 [1.000, 1.000]; TPR=1.000; TNR=1.000",
+      "ci_low": 1.0,
+      "ci_high": 1.0,
+      "n": 150,
+      "method": "Cluster-bootstrap kappa + bias probes",
+      "level": "V1",
+      "command": "make calibrate",
+      "repro_minutes": 2.0,
+      "repro_cost_inr": 0.0,
+      "date": "2026-11-28",
+      "commit": "696e1af1e848",
+      "model_or_hardware": "qwen3:8b",
+      "results_path": "calibration/records/judge-local-qwen3-groundedness-v1.json"
+    },
     {
       "id": "paired-gate-power-5pt",
       "claim": "Paired 1-sided 5% gate detects 5-pt drop under judge noise",
       "kind": "power",
       "metric": "Power / Whole-gate A/A false alarms",
-      "value": "power=88.6% [87.9%, 89.2%]; FA=4.01% [3.64%, 4.41%]; MDE80=2.67 pts",
-      "ci_low": 0.8792,
-      "ci_high": 0.8917,
+      "value": "power=97.3% [97.0%, 97.6%]; FA=4.18% [3.81%, 4.59%]; MDE80=2.69 pts",
+      "ci_low": 0.9701,
+      "ci_high": 0.9764,
       "n": 10000,
       "method": "10k Monte Carlo (300 items x 3 ep)",
       "level": "V1",
@@ -21,9 +97,9 @@
       "repro_minutes": 0.5,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "98749e5ddadb",
+      "commit": "696e1af1e848",
       "model_or_hardware": "Local CPU Monte Carlo",
-      "results_path": "results/power/2026-11-28-d454609/power_study.json"
+      "results_path": "results/power/2026-11-28-1a9f7dd/power_study.json"
     },
     {
       "id": "suite-extraction-normalized-regulatory-scorer",
@@ -40,9 +116,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "d45460949d73",
+      "commit": "1a9f7ddf2bba",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/extraction/2026-11-28-d454609/results.json"
+      "results_path": "results/extraction/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "suite-rag-clause-recall-at-k",
@@ -59,9 +135,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "d45460949d73",
+      "commit": "1a9f7ddf2bba",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/rag/2026-11-28-d454609/results.json"
+      "results_path": "results/rag/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "suite-agent-c4-trajectory-scorer",
@@ -78,9 +154,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "d45460949d73",
+      "commit": "1a9f7ddf2bba",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/agent/2026-11-28-d454609/results.json"
+      "results_path": "results/agent/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "suite-indiafinbench-indiafinbench-strict-scorer",
@@ -97,9 +173,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "d45460949d73",
+      "commit": "1a9f7ddf2bba",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/indiafinbench/2026-11-28-d454609/results.json"
+      "results_path": "results/indiafinbench/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "suite-online-thumbs-up-rate",
@@ -116,9 +192,9 @@
       "repro_minutes": 1.0,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "d45460949d73",
+      "commit": "1a9f7ddf2bba",
       "model_or_hardware": "Local CPU",
-      "results_path": "results/online/2026-11-28-d454609/results.json"
+      "results_path": "results/online/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "suite-gate-demo-normalized-regulatory-scorer",
@@ -137,7 +213,7 @@
       "date": "2026-11-28",
       "commit": "head-aa-pass",
       "model_or_hardware": "deterministic-baseline",
-      "results_path": "results/gate-demo/2026-11-28-d454609/results.json"
+      "results_path": "results/gate-demo/2026-11-28-1a9f7dd/results.json"
     },
     {
       "id": "failure-taxonomy-traces",
@@ -154,16 +230,16 @@
       "repro_minutes": 0.2,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "98749e5ddadb",
+      "commit": "696e1af1e848",
       "model_or_hardware": "Manual + axial audit",
-      "results_path": "results/taxonomy/2026-11-28-d454609/taxonomy_summary.json"
+      "results_path": "results/taxonomy/2026-11-28-1a9f7dd/taxonomy_summary.json"
     },
     {
       "id": "adopter-hardened-ci",
       "claim": "Hardened SHA-pinned CI gate & quick-start verification",
       "kind": "latency",
       "metric": "Verified templates / repos",
-      "value": "3/3 hardened; quickstart=4.1s",
+      "value": "3/3 hardened; quickstart=6.5s",
       "ci_low": null,
       "ci_high": null,
       "n": 3,
@@ -173,26 +249,26 @@
       "repro_minutes": 0.5,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "98749e5ddadb",
+      "commit": "696e1af1e848",
       "model_or_hardware": "Local / GitHub Actions",
-      "results_path": "results/adoption/2026-11-28-d454609/adoption.json"
+      "results_path": "results/adoption/2026-11-28-1a9f7dd/adoption.json"
     },
     {
       "id": "grader-bug-log",
       "claim": "Documented real grader defects and regression tests",
       "kind": "count",
       "metric": "Logged grader bugs",
-      "value": "3 entries",
+      "value": "4 entries",
       "ci_low": null,
       "ci_high": null,
-      "n": 3,
+      "n": 4,
       "method": "Property tests & score audits",
       "level": "V1",
       "command": "make check",
       "repro_minutes": 0.2,
       "repro_cost_inr": 0.0,
       "date": "2026-11-28",
-      "commit": "98749e5ddadb",
+      "commit": "696e1af1e848",
       "model_or_hardware": "Local CPU",
       "results_path": "docs/grader-bugs.md"
     }
