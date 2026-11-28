@@ -43,12 +43,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Run offline demo and quickstart verification
+      - name: Run offline demo, smoke suite, and sandbox image verification
         run: |
+          make eval SUITE=extraction
           make demo
           make quickstart
           make taxonomy
           make power
+          docker build -f suites/agent/Dockerfile suites/agent -t holdout-agent-sandbox:ci
 
   nightly-full:
     name: Nightly Full Suite & OIDC Verification
