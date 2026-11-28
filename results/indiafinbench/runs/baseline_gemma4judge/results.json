@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "suite": "indiafinbench",
+  "suite_kind": "offline",
+  "dataset_version": "1.0.0",
+  "dataset_sha256": "ab24b823e6fdafa93d0503cb09e6f94d7b025359e948ec8b4cda5d32c24dae78",
+  "commit_sha": "27fc86bc02a8",
+  "timestamp": "2026-11-28T12:15:54.206908Z",
+  "inspect_version": "0.3.291",
+  "holdout_version": "0.1.0",
+  "model_aliases": {
+    "default": "deterministic-baseline"
+  },
+  "price_table_date": "2026-11-28",
+  "log_uri": "D:/dev/pro/career-projects/Holdout/.holdout_cache/eval_logs/2026-11-28T12-15-47-00-00_indiafinbench_9SVPBUDWgLBqzo3m6F2bhX.eval",
+  "log_sha256": "757e238d056536043106b345f103df65f49c9a2f4541e0dd984397d238254dad",
+  "metrics": [
+    {
+      "name": "calibrated_judge_scorer",
+      "role": "gated",
+      "value": 0.406404,
+      "ci_low": 0.33957,
+      "ci_high": 0.473687,
+      "ci_method": "percentile",
+      "resamples": 10000,
+      "n": 406,
+      "epochs": 1,
+      "seeds": [
+        42
+      ],
+      "is_judged": true,
+      "calibration_ref": {
+        "calibration_id": "judge-local-gemma4-correctness-v1",
+        "kappa": 1.0,
+        "kappa_ci_low": 1.0,
+        "resolved_model_id": "gemma4:e4b",
+        "prompt_sha256": "abaa6a669d565c054f758073c6fe5da27d29afcfa0f9005de4d4ca9ecf18bdc5",
+        "rubric_version": "2026-11-28-v1",
+        "label_set_version": "1.0.0"
+      }
+    },
+    {
+      "name": "indiafinbench_strict_scorer",
+      "role": "gated",
+      "value": 0.125616,
+      "ci_low": 0.087198,
+      "ci_high": 0.171695,
+      "ci_method": "percentile",
+      "resamples": 10000,
+      "n": 406,
+      "epochs": 1,
+      "seeds": [
+        42
+      ],
+      "is_judged": false,
+      "calibration_ref": null
+    }
+  ],
+  "comparisons": [],
+  "environment": null,
+  "run_config": null,
+  "compute": null,
+  "derived_from": null,
+  "processed_feedback_ids": null
+}

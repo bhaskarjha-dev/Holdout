@@ -1,0 +1,32 @@
+{
+  "n_models": 3,
+  "paired_models_for_rank": 3,
+  "spearman_rho": 1.0,
+  "spearman_pvalue": 0.0,
+  "models": [
+    {
+      "model": "deterministic-baseline",
+      "results_path": "results/indiafinbench/runs/baseline_qwen3judge/results.json",
+      "strict_score": 0.125616,
+      "judge_score": 0.248768,
+      "judge_calibration_id": "judge-local-qwen3-correctness-v1",
+      "judge_model": "qwen3:8b"
+    },
+    {
+      "model": "gemma4:e4b",
+      "results_path": "results/indiafinbench/runs/gemma4_qwen3judge/results.json",
+      "strict_score": 0.364532,
+      "judge_score": 0.844828,
+      "judge_calibration_id": "judge-local-qwen3-correctness-v1",
+      "judge_model": "qwen3:8b"
+    },
+    {
+      "model": "qwen3:8b",
+      "results_path": "results/indiafinbench/runs/qwen3_gemma4judge/results.json",
+      "strict_score": 0.371921,
+      "judge_score": 0.876847,
+      "judge_calibration_id": "judge-local-gemma4-correctness-v1",
+      "judge_model": "gemma4:e4b"
+    }
+  ]
+}

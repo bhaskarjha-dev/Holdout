@@ -4,16 +4,16 @@
   "suite_kind": "offline",
   "dataset_version": "1.0.0",
   "dataset_sha256": "d92f5ce0b54c2c6ef6a8651ddf761eea11d6f2733eb665fd2b633311b08912de",
-  "commit_sha": "1a9f7ddf2bba",
-  "timestamp": "2026-11-28T10:16:14.139566Z",
+  "commit_sha": "27fc86bc02a8",
+  "timestamp": "2026-11-28T12:14:32.259033Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T10-16-11-00-00_rag_EJzddukGZGEQZbj5eopxQy.eval",
-  "log_sha256": "5af27da47502ee33c1d42e8b4cc32cb83a012dd2418cce2498b7f91efa986b2b",
+  "log_uri": "D:/dev/pro/career-projects/Holdout/.holdout_cache/eval_logs/2026-11-28T12-14-29-00-00_rag_5PeEJ3iWuuBbgvhr2nhvBJ.eval",
+  "log_sha256": "e5a7993f1ff1afec91c5ae39dad7e125e5d7c59c2e48b0eb622fdfca6018bff2",
   "metrics": [
     {
       "name": "clause_recall_at_k",

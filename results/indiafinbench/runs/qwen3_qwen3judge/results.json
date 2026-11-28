@@ -1,0 +1,65 @@
+{
+  "schema_version": "1.0.0",
+  "suite": "indiafinbench",
+  "suite_kind": "offline",
+  "dataset_version": "1.0.0",
+  "dataset_sha256": "ab24b823e6fdafa93d0503cb09e6f94d7b025359e948ec8b4cda5d32c24dae78",
+  "commit_sha": "27fc86bc02a8",
+  "timestamp": "2026-11-28T12:17:49.322620Z",
+  "inspect_version": "0.3.291",
+  "holdout_version": "0.1.0",
+  "model_aliases": {
+    "default": "qwen3:8b"
+  },
+  "price_table_date": "2026-11-28",
+  "log_uri": "D:/dev/pro/career-projects/Holdout/.holdout_cache/eval_logs/2026-11-28T12-17-26-00-00_indiafinbench_QLrNXvhvZ5CHw3y6ooGwto.eval",
+  "log_sha256": "c6448807f5d29bb6562a8540300d0285a6b4b81c783980b6fcb5d43abcfd5508",
+  "metrics": [
+    {
+      "name": "calibrated_judge_scorer",
+      "role": "gated",
+      "value": 0.889163,
+      "ci_low": 0.842105,
+      "ci_high": 0.938597,
+      "ci_method": "percentile",
+      "resamples": 10000,
+      "n": 406,
+      "epochs": 1,
+      "seeds": [
+        42
+      ],
+      "is_judged": true,
+      "calibration_ref": {
+        "calibration_id": "judge-local-qwen3-correctness-v1",
+        "kappa": 1.0,
+        "kappa_ci_low": 1.0,
+        "resolved_model_id": "qwen3:8b",
+        "prompt_sha256": "abaa6a669d565c054f758073c6fe5da27d29afcfa0f9005de4d4ca9ecf18bdc5",
+        "rubric_version": "2026-11-28-v1",
+        "label_set_version": "1.0.0"
+      }
+    },
+    {
+      "name": "indiafinbench_strict_scorer",
+      "role": "gated",
+      "value": 0.371921,
+      "ci_low": 0.329048,
+      "ci_high": 0.438915,
+      "ci_method": "percentile",
+      "resamples": 10000,
+      "n": 406,
+      "epochs": 1,
+      "seeds": [
+        42
+      ],
+      "is_judged": false,
+      "calibration_ref": null
+    }
+  ],
+  "comparisons": [],
+  "environment": null,
+  "run_config": null,
+  "compute": null,
+  "derived_from": null,
+  "processed_feedback_ids": null
+}
