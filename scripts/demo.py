@@ -126,7 +126,12 @@ def run_demo(repo_root: Path = Path(".")) -> None:
         output_path=repo_root / ".holdout_cache" / "demo_promptfooconfig.yaml",
     )
 
-    # 8. Persist gate-demo results artifact
+    # 8. Persist gate-demo results artifact & Action self-test dirs
+    action_dir = repo_root / ".holdout_cache" / "demo_runs"
+    write_run_artifacts(action_dir / "action_base", base_res, base_samples)
+    write_run_artifacts(action_dir / "action_head_pass", pass_res, pass_samples)
+    write_run_artifacts(action_dir / "action_head_block", block_res, block_samples)
+
     commit_sha = current_git_sha(repo_root)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     demo_dir = repo_root / "results" / "gate-demo" / f"{stamp}-{commit_sha[:7]}"

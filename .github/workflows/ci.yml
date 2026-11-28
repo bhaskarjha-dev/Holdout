@@ -53,6 +53,31 @@ jobs:
           make power
           docker build -f suites/agent/Dockerfile suites/agent -t holdout-agent-sandbox:ci
 
+      - name: Verify composite Action PASS verdict and summary
+        id: action-pass
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          config: "suites/extraction/holdout.toml"
+          base-dir: ".holdout_cache/demo_runs/action_base"
+          head-dir: ".holdout_cache/demo_runs/action_head_pass"
+
+      - name: Verify composite Action BLOCK verdict on seeded regression
+        id: action-block
+        continue-on-error: true
+        uses: ./ # zizmor: ignore[self-repository]
+        with:
+          config: "suites/extraction/holdout.toml"
+          base-dir: ".holdout_cache/demo_runs/action_base"
+          head-dir: ".holdout_cache/demo_runs/action_head_block"
+
+      - name: Assert composite Action exit codes
+        env:
+          PASS_CODE: ${{ steps.action-pass.outputs.exit-code }}
+          BLOCK_CODE: ${{ steps.action-block.outputs.exit-code }}
+        run: |
+          test "$PASS_CODE" = "0"
+          test "$BLOCK_CODE" = "1"
+
   nightly-full:
     name: Nightly Full Suite & OIDC Verification
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
