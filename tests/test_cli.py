@@ -303,3 +303,168 @@ def test_run_suite_with_inspect_requires_explicit_solver_for_live_model(
     inner = getattr(live_solver, "_solvers", [])
     assert len(inner) == 1
     assert "generate" in repr(inner[0]).lower() or inner[0] is not mock_solver
+
+
+def test_cli_label_prepare_sittings(tmp_path: Path) -> None:
+    import csv
+
+    from typer.testing import CliRunner
+
+    from holdout.cli import app
+
+    repo_items = Path(__file__).resolve().parents[1] / "calibration" / "items_test.jsonl"
+    out_dir = tmp_path / "sittings"
+    result = CliRunner().invoke(
+        app,
+        [
+            "label",
+            "prepare-sittings",
+            "--items-path",
+            str(repo_items),
+            "--out-dir",
+            str(out_dir),
+            "--seed",
+            "42",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+
+    expected_counts = {
+        "s1_r1_correctness_150.csv": 150,
+        "s2_r1_groundedness_150.csv": 150,
+        "s3_r1_washout_correctness_50.csv": 50,
+        "s4_r1_washout_groundedness_50.csv": 50,
+        "s5_r2_layer2_60.csv": 60,
+    }
+    for filename, expected_rows in expected_counts.items():
+        csv_path = out_dir / filename
+        assert csv_path.exists(), f"Missing sitting sheet: {filename}"
+        with csv_path.open("r", encoding="utf-8", newline="") as fh:
+            reader = csv.DictReader(fh)
+            assert reader.fieldnames is not None
+            assert all("failure_mode" not in col for col in reader.fieldnames)
+            rows = list(reader)
+        assert len(rows) == expected_rows
+
+
+def test_cli_calibrate_offline_phase_a_dryrun(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from typer.testing import CliRunner
+
+    from holdout.cli import app
+
+    repo_root = Path(__file__).resolve().parents[1]
+    dev_items = repo_root / "calibration" / "items_dev.jsonl"
+    test_items = repo_root / "calibration" / "items_test.jsonl"
+    monkeypatch.chdir(tmp_path)
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "calibrate",
+            "--dev-items-path",
+            str(dev_items),
+            "--items-path",
+            str(test_items),
+            "--labels-path",
+            str(tmp_path / "missing_labels.jsonl"),
+            "--verdicts-path",
+            str(tmp_path / "missing_verdicts.jsonl"),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    assert "Phase A offline check" in result.output
+    assert (tmp_path / ".holdout_cache" / "calibrate_dryrun" / "dev_blind.csv").exists()
+
+
+def test_cli_calibrate_loads_disagreements_jsonl(tmp_path: Path) -> None:
+    import json
+    from datetime import UTC, datetime
+
+    from typer.testing import CliRunner
+
+    from holdout.calibrate import load_disagreement_coding
+    from holdout.cli import app
+    from holdout.schemas.c2 import HumanLabelRecord, JudgeVerdictRecord
+    from holdout.scorers.calibrated_judge import judge_prompt_sha256
+
+    labels_path = tmp_path / "labels.jsonl"
+    verdicts_path = tmp_path / "verdicts.jsonl"
+    disagreements_path = tmp_path / "disagreements.jsonl"
+    disagreements_json = tmp_path / "disagreements.json"
+    out_dir = tmp_path / "records"
+    report_md = tmp_path / "calibration-report.md"
+
+    ts = datetime.now(UTC)
+    sha = judge_prompt_sha256("correctness")
+    labels_rows: list[str] = []
+    verdicts_rows: list[str] = []
+    for idx in range(20):
+        item_id = f"cal-{idx:03d}"
+        gold = "pass" if idx < 10 else "fail"
+        j_v = "fail" if idx == 0 else gold
+        labels_rows.append(
+            HumanLabelRecord(
+                item_id=item_id,
+                cluster_id=f"cl-{idx // 2}",
+                rater_id="r1",
+                dimension="correctness",
+                verdict=gold,  # type: ignore[arg-type]
+                rubric_version="v1",
+                label_set_version="v1",
+                sitting_id="s1",
+                labeled_at=ts,
+            ).model_dump_json()
+        )
+        for var in ("canonical", "order_swapped", "verbosity_padded", "injection_probe"):
+            verdicts_rows.append(
+                JudgeVerdictRecord(
+                    item_id=item_id,
+                    judge_alias="judge",
+                    resolved_model_id="gemini-3.8-flash",
+                    prompt_sha256=sha,
+                    dimension="correctness",
+                    variant=var,  # type: ignore[arg-type]
+                    verdict=j_v,  # type: ignore[arg-type]
+                    rationale="checked",
+                    input_tokens=150,
+                    output_tokens=20,
+                    cost_inr=0.01,
+                    judged_at=ts,
+                ).model_dump_json()
+            )
+
+    labels_path.write_text("\n".join(labels_rows) + "\n", encoding="utf-8", newline="\n")
+    verdicts_path.write_text("\n".join(verdicts_rows) + "\n", encoding="utf-8", newline="\n")
+    disagreements_path.write_text(
+        json.dumps({"item_id": "cal-000", "category": "rubric_ambiguity"}) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    disagreements_json.write_text(
+        json.dumps({"cal-000": "rubric_ambiguity"}) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    assert load_disagreement_coding(disagreements_json) == {"cal-000": "rubric_ambiguity"}
+
+    result = CliRunner().invoke(
+        app,
+        [
+            "calibrate",
+            "--labels-path",
+            str(labels_path),
+            "--verdicts-path",
+            str(verdicts_path),
+            "--disagreements-path",
+            str(disagreements_path),
+            "--out-dir",
+            str(out_dir),
+            "--report-md",
+            str(report_md),
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    rec = json.loads((out_dir / "judge-correctness-v1.json").read_text(encoding="utf-8"))
+    assert rec["disagreement_categories"] == {"rubric_ambiguity": 1}

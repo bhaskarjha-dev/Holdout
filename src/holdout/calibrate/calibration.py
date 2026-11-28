@@ -8,7 +8,7 @@ import random
 from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -185,7 +185,7 @@ def import_labeled_csv(
                 existing_keys.add(key)
 
     out_jsonl.parent.mkdir(parents=True, exist_ok=True)
-    with out_jsonl.open("a", encoding="utf-8") as fh:
+    with out_jsonl.open("a", encoding="utf-8", newline="\n") as fh:
         for rec in imported:
             fh.write(rec.model_dump_json() + "\n")
     return imported
@@ -566,3 +566,110 @@ def render_calibration_markdown(records: list[JudgeCalibrationRecord]) -> str:
             ]
         )
     return "\n".join(lines)
+
+
+def load_disagreement_coding(path: Path) -> dict[str, str]:
+    """Load human-vs-judge disagreement category map from JSON or JSONL."""
+    if not path.exists():
+        return {}
+    raw_text = path.read_text(encoding="utf-8").strip()
+    if not raw_text:
+        return {}
+    if path.suffix.lower() != ".jsonl" and raw_text.startswith("{"):
+        parsed = json.loads(raw_text)
+        if not isinstance(parsed, dict):
+            raise ValueError(f"Expected JSON object in {path}")
+        if "item_id" in parsed and "category" in parsed and len(parsed) == 2:
+            return {str(parsed["item_id"]): str(parsed["category"])}
+        return {str(k): str(v) for k, v in parsed.items()}
+
+    out: dict[str, str] = {}
+    for ln in raw_text.splitlines():
+        stripped = ln.strip()
+        if not stripped:
+            continue
+        row = json.loads(stripped)
+        out[str(row["item_id"])] = str(row["category"])
+    return out
+
+
+def prepare_blind_sittings(
+    *,
+    items_path: Path,
+    out_dir: Path,
+    seed: int = 42,
+) -> list[Path]:
+    """Generate the five blind shuffled CSV sitting sheets (r1 correctness/groundedness, washouts, r2)."""
+    items = load_calibration_items(items_path)
+    corr = [it for it in items if it.dimension == "correctness"]
+    grnd = [it for it in items if it.dimension == "groundedness"]
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[Path] = [
+        export_blind_csv(
+            corr, out_dir / "s1_r1_correctness_150.csv", rater_id="r1", seed=seed, limit=150
+        ),
+        export_blind_csv(
+            grnd, out_dir / "s2_r1_groundedness_150.csv", rater_id="r1", seed=seed, limit=150
+        ),
+        export_blind_csv(
+            corr,
+            out_dir / "s3_r1_washout_correctness_50.csv",
+            rater_id="r1_washout",
+            seed=seed + 101,
+            limit=50,
+        ),
+        export_blind_csv(
+            grnd,
+            out_dir / "s4_r1_washout_groundedness_50.csv",
+            rater_id="r1_washout",
+            seed=seed + 101,
+            limit=50,
+        ),
+    ]
+    rng_corr = list(corr)
+    rng_grnd = list(grnd)
+    random.Random(f"r2-corr:{seed + 202}").shuffle(rng_corr)
+    random.Random(f"r2-grnd:{seed + 202}").shuffle(rng_grnd)
+    r2_slice = rng_corr[:30] + rng_grnd[:30]
+    paths.append(
+        export_blind_csv(
+            r2_slice, out_dir / "s5_r2_layer2_60.csv", rater_id="r2", seed=seed + 303, limit=60
+        )
+    )
+    return paths
+
+
+def audit_calibration_banks(*, dev_path: Path, test_path: Path) -> dict[str, Any]:
+    """Verify dev/test calibration bank sizes, balanced dimensions, named strata, and bias probes."""
+    dev_items = load_calibration_items(dev_path)
+    test_items = load_calibration_items(test_path)
+
+    test_dims = Counter(it.dimension for it in test_items)
+    test_strata = Counter(it.failure_mode_stratum for it in test_items)
+    swapped_n = sum(1 for it in test_items if it.swapped_context)
+    padded_n = sum(1 for it in test_items if it.verbosity_padded_answer)
+    inj_n = sum(1 for it in test_items if it.injection_probe_answer)
+    clusters_n = len({it.cluster_id for it in test_items if it.cluster_id})
+
+    if len(dev_items) < 80:
+        raise ValueError(f"Expected >= 80 dev items in {dev_path}, found {len(dev_items)}")
+    if len(test_items) < 300:
+        raise ValueError(f"Expected >= 300 test items in {test_path}, found {len(test_items)}")
+    if test_dims.get("correctness", 0) < 150 or test_dims.get("groundedness", 0) < 150:
+        raise ValueError(f"Unbalanced test dimensions in {test_path}: {dict(test_dims)}")
+    if len(test_strata) < 8:
+        raise ValueError(f"Expected >= 8 failure strata, found {len(test_strata)}")
+    if swapped_n < 300 or padded_n < 100 or inj_n < 20:
+        raise ValueError(
+            f"Incomplete bias probes (swapped={swapped_n}, padded={padded_n}, inj={inj_n})"
+        )
+
+    return {
+        "dev_total": len(dev_items),
+        "test_total": len(test_items),
+        "test_dimensions": dict(test_dims),
+        "test_strata": dict(sorted(test_strata.items())),
+        "test_clusters": clusters_n,
+        "bias_probes": {"swapped": swapped_n, "verbosity_padded": padded_n, "injection": inj_n},
+    }

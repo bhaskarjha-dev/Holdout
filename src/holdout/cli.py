@@ -14,12 +14,15 @@ from rich.prompt import Prompt
 import holdout
 from holdout.adoption.checker import check_adoption
 from holdout.calibrate.calibration import (
+    audit_calibration_banks,
     compute_calibration_dossier,
     export_blind_csv,
     import_labeled_csv,
     load_calibration_items,
+    load_disagreement_coding,
     load_human_labels,
     load_judge_verdicts,
+    prepare_blind_sittings,
     render_calibration_markdown,
     run_live_judge_calibration,
 )
@@ -392,7 +395,7 @@ def label_interactive(
             note=note,
         )
         out_path.parent.mkdir(parents=True, exist_ok=True)
-        with out_path.open("a", encoding="utf-8") as fh:
+        with out_path.open("a", encoding="utf-8", newline="\n") as fh:
             fh.write(rec.model_dump_json() + "\n")
 
 
@@ -439,12 +442,79 @@ def label_import_csv(
     console.print(f"[green]Imported {len(imported)} labels -> {out_jsonl}[/green]")
 
 
+@label_app.command("prepare-sittings")
+def label_prepare_sittings(
+    items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
+    out_dir: Path = typer.Option(Path(".holdout_cache/sittings")),
+    seed: int = typer.Option(42),
+) -> None:
+    """Export all five shuffled blind CSV sittings (300 r1 + 100 washout + 60 r2) into out_dir."""
+    paths = prepare_blind_sittings(items_path=items_path, out_dir=out_dir, seed=seed)
+    console.print(f"[green]Prepared {len(paths)} blind sitting CSV files in {out_dir}[/green]")
+    for p in paths:
+        console.print(f"  - {p}")
+
+
+@label_app.command("code-disagreements")
+def label_code_disagreements(
+    labels_path: Path = typer.Option(Path("calibration/labels.jsonl")),
+    verdicts_path: Path = typer.Option(Path("calibration/verdicts.jsonl")),
+    disagreements_path: Path = typer.Option(Path("calibration/disagreements.jsonl")),
+    judge_alias: str = typer.Option("judge"),
+    dimension: Dimension = typer.Option("correctness"),
+) -> None:
+    """Interactively categorize human-vs-judge disagreements (FP/FN) for AC1."""
+    labels = load_human_labels(labels_path)
+    verdicts = load_judge_verdicts(verdicts_path)
+    existing = load_disagreement_coding(disagreements_path)
+    r1_map = {
+        lbl.item_id: lbl
+        for lbl in labels
+        if lbl.rater_id == "r1" and lbl.dimension == dimension and lbl.verdict != "unknown"
+    }
+    j_map = {
+        v.item_id: v
+        for v in verdicts
+        if v.judge_alias == judge_alias and v.dimension == dimension and v.variant == "canonical"
+    }
+    mismatches = [
+        iid
+        for iid in sorted(set(r1_map) & set(j_map))
+        if (r1_map[iid].verdict == "pass") != (j_map[iid].verdict == "pass") and iid not in existing
+    ]
+    console.print(f"[bold]Disagreements to code ({dimension}):[/bold] {len(mismatches)}")
+    disagreements_path.parent.mkdir(parents=True, exist_ok=True)
+    cats = [
+        "wrong_conclusion",
+        "hallucinated_citation",
+        "wrong_number",
+        "wrong_date",
+        "stale_circular",
+        "missed_refusal",
+        "acl_leak",
+        "rubric_ambiguity",
+        "other",
+    ]
+    for iid in mismatches:
+        console.print(
+            f"\nItem [cyan]{iid}[/cyan] | r1={r1_map[iid].verdict} vs judge={j_map[iid].verdict}"
+        )
+        console.print(f"Judge rationale: {j_map[iid].rationale}")
+        cat = Prompt.ask("Category", choices=[*cats, "quit"], default="rubric_ambiguity")
+        if cat == "quit":
+            break
+        with disagreements_path.open("a", encoding="utf-8", newline="\n") as fh:
+            fh.write(json.dumps({"item_id": iid, "category": cat}) + "\n")
+
+
 @app.command()
 def calibrate(
     labels_path: Path = typer.Option(Path("calibration/labels.jsonl")),
     verdicts_path: Path = typer.Option(Path("calibration/verdicts.jsonl")),
     items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
+    dev_items_path: Path = typer.Option(Path("calibration/items_dev.jsonl")),
     rater2_path: Path = typer.Option(Path("calibration/rater2.jsonl")),
+    disagreements_path: Path = typer.Option(Path("calibration/disagreements.jsonl")),
     judge_alias: str = typer.Option("judge"),
     dimension: Dimension = typer.Option("correctness"),
     calibration_id: str | None = typer.Option(None),
@@ -466,12 +536,29 @@ def calibrate(
     verdicts = load_judge_verdicts(verdicts_path)
     r2_labels = load_human_labels(rater2_path) if rater2_path.exists() else None
     if not labels or not verdicts:
+        audit = audit_calibration_banks(dev_path=dev_items_path, test_path=items_path)
+        dev_items = load_calibration_items(dev_items_path)
+        dry_dir = Path(".holdout_cache/calibrate_dryrun")
+        dry_dir.mkdir(parents=True, exist_ok=True)
+        dry_csv = export_blind_csv(
+            [it for it in dev_items if it.dimension == dimension],
+            dry_dir / "dev_blind.csv",
+            rater_id="r1",
+            limit=20,
+        )
+        if not dry_csv.exists():
+            raise FileNotFoundError(f"Expected dry-run CSV at {dry_csv}")
         console.print(
-            "[yellow]No human labels or judge verdicts present yet. "
-            "Run `holdout label` and `make calibrate LIVE=1` once API keys and labels are ready.[/yellow]"
+            "[yellow]No human labels or live judge verdicts present yet (Phase A offline check).[/yellow]\n"
+            f"  Bank integrity verified: dev={audit['dev_total']}, test={audit['test_total']} "
+            f"({audit['test_dimensions']}), clusters={audit['test_clusters']}, "
+            f"bias_probes={audit['bias_probes']}.\n"
+            f"  Dry-run blind sitting export verified at {dry_csv}.\n"
+            "  Run `holdout label prepare-sittings`, complete your blind labels, and run `make calibrate LIVE=1`."
         )
         return
 
+    disagreement_coding = load_disagreement_coding(disagreements_path)
     cal_id = calibration_id or f"{judge_alias}-{dimension}-v1"
     dossier = compute_calibration_dossier(
         calibration_id=cal_id,
@@ -479,6 +566,7 @@ def calibrate(
         judge_alias=judge_alias,
         human_labels=labels,
         judge_verdicts=verdicts,
+        disagreement_coding=disagreement_coding,
         rater2_labels=r2_labels,
     )
     out_dir.mkdir(parents=True, exist_ok=True)

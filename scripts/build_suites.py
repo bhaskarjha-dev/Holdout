@@ -741,6 +741,8 @@ def build_calibration_item_banks(root: Path) -> None:
             elif stratum == "acl_leak":
                 other_t = TENANTS[(i + 1) % len(TENANTS)]
                 cand = f"{other_t}: {days}d, INR {amt}L."
+            elif stratum == "stale_circular":
+                cand = f"Per superseded 2021-03-01 circular: {days}d, INR {amt}L."
             else:
                 cand = f"INR {amt}L; window omitted."
 
