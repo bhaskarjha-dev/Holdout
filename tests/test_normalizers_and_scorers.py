@@ -67,6 +67,13 @@ def test_normalize_regulatory_text_idempotent(s: str) -> None:
     assert once == twice
 
 
+def test_normalize_regulatory_text_edge_cases() -> None:
+    assert normalize_regulatory_text("0:%0") == normalize_regulatory_text(
+        normalize_regulatory_text("0:%0")
+    )
+    assert normalize_regulatory_text("5 percent.") == "5%"
+
+
 def test_indiafinbench_negation_not_matched() -> None:
     """Regression test for GB-001."""
     matched, _ = indiafinbench_strict_match("No, it is not 15 days", "15 days")

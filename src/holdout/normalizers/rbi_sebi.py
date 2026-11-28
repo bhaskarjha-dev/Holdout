@@ -197,17 +197,27 @@ def _replace_dates(text: str) -> str:
     return out
 
 
-def normalize_regulatory_text(text: str) -> str:
-    """Normalize text for Indian regulatory comparison (identifiers, dates, INR, whitespace)."""
+def _normalize_regulatory_once(text: str) -> str:
     cleaned = _clean_unicode(text)
     cleaned = _replace_dates(cleaned)
     cleaned = _replace_inr_matches(cleaned)
     cleaned = _CIRCULAR_RE.sub(lambda m: normalize_circular_ref(m.group(0)), cleaned)
     cleaned = cleaned.lower()
-    cleaned = re.sub(r"(\d+(?:\.\d+)?)\s*(%|percent|per cent)\b", r"\1%", cleaned)
     cleaned = re.sub(r"[^\w\s/%.-]", " ", cleaned)
+    cleaned = re.sub(r"(\d+(?:\.\d+)?)\s*(?:%|(?:percent|per cent)\b)", r"\1%", cleaned)
     cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
     return cleaned
+
+
+def normalize_regulatory_text(text: str) -> str:
+    """Normalize text for Indian regulatory comparison (identifiers, dates, INR, whitespace)."""
+    current = text
+    for _ in range(4):
+        updated = _normalize_regulatory_once(current)
+        if updated == current:
+            return updated
+        current = updated
+    return current
 
 
 def fuzzy_similarity(prediction: str, target: str) -> float:
