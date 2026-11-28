@@ -1,20 +1,28 @@
 # Statistical Power & MDE Study
 
-- **Noise Profile:** `calibrated-judge-target-profile` (TPR=0.92, TNR=0.90, epoch flip=0.08, Holm metrics=1)
+- **Noise Profile:** `judge-local-qwen3:correctness` (TPR=1.00, TNR=1.00, epoch flip=0.08, Holm metrics=1)
 - **Headline Cell (n=300, epochs=3, drop=5.0 pts, trials=10000):**
-  - **Detection Power:** 88.56% [95% Wilson CI: 87.92%, 89.17%]
-  - **Whole-Gate A/A False Alarms:** 4.01% [95% Wilson CI: 3.64%, 4.41%]
-  - **Analytical MDE80:** 2.67 pts
+  - **Detection Power:** 97.34% [95% Wilson CI: 97.01%, 97.64%]
+  - **Whole-Gate A/A False Alarms:** 4.18% [95% Wilson CI: 3.81%, 4.59%]
+  - **Analytical MDE80:** 2.69 pts
 
 ## MDE & Power Sweep Table
 
 | Suite Size (n) | Epochs | Power (%) | A/A False Alarms (%) | MDE80 (pts) |
 |---:|---:|---:|---:|---:|
-| 40 | 1 | 7.1% | 1.20% | 12.28 |
-| 40 | 3 | 18.6% | 2.40% | 7.16 |
-| 100 | 1 | 21.1% | 2.20% | 7.90 |
-| 100 | 3 | 43.4% | 3.30% | 4.58 |
-| 200 | 1 | 40.5% | 3.25% | 5.65 |
-| 200 | 3 | 76.6% | 4.00% | 3.26 |
-| 300 | 1 | 51.0% | 3.25% | 4.62 |
-| 300 | 3 | 87.9% | 3.45% | 2.66 |
+| 40 | 1 | 9.0% | 1.30% | 12.40 |
+| 40 | 3 | 25.5% | 2.75% | 7.13 |
+| 100 | 1 | 29.4% | 2.60% | 7.96 |
+| 100 | 3 | 58.9% | 3.20% | 4.60 |
+| 200 | 1 | 52.4% | 3.70% | 5.68 |
+| 200 | 3 | 88.8% | 4.00% | 3.27 |
+| 300 | 1 | 69.8% | 3.95% | 4.64 |
+| 300 | 3 | 97.5% | 3.15% | 2.68 |
+
+## Real-Mutant Gate Validation
+
+| Mutant | Suite | Base | Head | Delta (pts) | p-value | Decision |
+|---|---|---:|---:|---:|---:|---|
+| `extraction_inr_scale_bug` | `extraction` | 1.000 | 0.700 | -30.00 | 0.0002 | `block` (exit 1) |
+| `rag_top1_truncation` | `rag` | 1.000 | 0.700 | -30.00 | 0.0002 | `block` (exit 1) |
+| `agent_unapproved_write_bypass` | `agent` | 1.000 | 0.900 | -10.00 | 0.5000 | `block` (exit 1) |

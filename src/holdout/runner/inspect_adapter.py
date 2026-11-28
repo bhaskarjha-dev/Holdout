@@ -466,6 +466,11 @@ def run_suite_with_inspect(
 
     raw_loc = logs[0].location
     reloaded_log = read_eval_log(raw_loc) if raw_loc and Path(raw_loc).exists() else logs[0]
+    if reloaded_log.status != "success":
+        err_msg = reloaded_log.error.message if reloaded_log.error else reloaded_log.status
+        raise RuntimeError(
+            f"Inspect AI evaluation failed for suite '{suite}' (status={reloaded_log.status}): {err_msg}"
+        )
     if prices_path.exists():
         prices = PricesTable.from_yaml_path(prices_path)
     else:
@@ -487,6 +492,12 @@ def run_suite_with_inspect(
         resamples=resamples,
         seed=seed,
     )
+    expected_samples = len(dataset) * epochs
+    if len(sample_rows) != expected_samples:
+        raise RuntimeError(
+            f"Inspect AI evaluation incomplete for suite '{suite}': "
+            f"completed {len(sample_rows)}/{expected_samples} samples"
+        )
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     out_dir = results_root / suite / f"{stamp}-{commit_sha[:7]}"
     write_run_artifacts(out_dir, run_res, sample_rows)

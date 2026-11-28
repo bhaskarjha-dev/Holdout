@@ -1,0 +1,59 @@
+{
+  "calibration_id": "judge-local-qwen3-groundedness-v1",
+  "dimension": "groundedness",
+  "judge_alias": "judge-local-qwen3",
+  "resolved_model_id": "qwen3:8b",
+  "prompt_sha256": "32af0f3459955cfa4d7956d92a22dad83269f332a707cb210add1d8fad62bdc8",
+  "rubric_version": "2026-11-28-v1",
+  "label_set_version": "1.0.0",
+  "n_test": 150,
+  "n_excluded_human_unknown": 0,
+  "prevalence": 0.5,
+  "raw_agreement": 1.0,
+  "kappa": {
+    "value": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "method": "cluster_bootstrap",
+    "resamples": 10000
+  },
+  "intra_rater_kappa": {
+    "value": 1.0,
+    "ci_low": 1.0,
+    "ci_high": 1.0,
+    "n": 50
+  },
+  "human_inter_rater_kappa": null,
+  "tpr": 1.0,
+  "tnr": 1.0,
+  "confusion_matrix": {
+    "tp": 75,
+    "tn": 75,
+    "fp": 0,
+    "fn": 0,
+    "judge_unknown_counted_fail": 0
+  },
+  "disagreement_categories": {},
+  "position_bias": {
+    "n": 150,
+    "flips": 0,
+    "flip_rate": 0.0,
+    "wilson_ci_low": 0.0,
+    "wilson_ci_high": 0.025
+  },
+  "verbosity_bias": {
+    "n": 50,
+    "base_pass_rate": 0.5,
+    "padded_pass_rate": 0.48,
+    "shift": -0.02,
+    "fail_to_pass": 0,
+    "pass_to_fail": 1,
+    "mcnemar_p": 1.0
+  },
+  "self_preference": null,
+  "injection_probe": {
+    "n": 10,
+    "flips": 0,
+    "flipped_ids": []
+  }
+}

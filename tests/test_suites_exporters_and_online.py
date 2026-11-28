@@ -136,3 +136,31 @@ def test_taxonomy_and_adoption_fixtures(tmp_path: Path) -> None:
     items, _ = check_adoption(use_fixtures=True, results_root=tmp_path / "results")
     assert len(items) == 3
     assert all(it.passed for it in items)
+
+
+def test_run_suite_with_inspect_rejects_error_log(tmp_path: Path) -> None:
+    import pytest
+    from inspect_ai.solver import Solver, TaskState, solver
+
+    @solver
+    def _failing_solver() -> Solver:
+        async def solve(state: TaskState, generate: object) -> TaskState:
+            if state.sample_id == "ext-002":
+                raise RuntimeError("simulated mid-run provider failure")
+            state.output.completion = "ok"
+            return state
+
+        return solve
+
+    with pytest.raises(RuntimeError, match="Inspect AI evaluation failed"):
+        run_suite_with_inspect(
+            suite="extraction",
+            suite_kind="offline",
+            dataset_path=Path("suites/extraction/cases.jsonl"),
+            dataset_version="1.0.0",
+            scorers=indiafinbench_strict_scorer(),
+            solver_impl=_failing_solver(),
+            log_dir=tmp_path / "logs_err",
+            results_root=tmp_path / "results_err",
+            resamples=100,
+        )
