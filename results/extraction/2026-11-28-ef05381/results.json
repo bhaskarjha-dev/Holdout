@@ -4,16 +4,16 @@
   "suite_kind": "offline",
   "dataset_version": "1.0.0",
   "dataset_sha256": "99cec638ba9ffecd7a3d61117076260275d740f15e0eef9f177e7f2d389995ca",
-  "commit_sha": "c64aaa6f9cc7",
-  "timestamp": "2026-11-28T04:47:51.183545Z",
+  "commit_sha": "ef053815c9a2",
+  "timestamp": "2026-11-28T06:00:23.122581Z",
   "inspect_version": "0.3.291",
   "holdout_version": "0.1.0",
   "model_aliases": {
     "default": "deterministic-baseline"
   },
   "price_table_date": "2026-11-28",
-  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T04-47-46-00-00_extraction_M67Qk8yiy2Wy8Sx39XUVUp.eval",
-  "log_sha256": "5cc83502930b2483fcac40e5d1ca397bea1829bae63d2da4fd4114ca9c8e0943",
+  "log_uri": "D:/dev/pro/career-projects/holdout/.holdout_cache/eval_logs/2026-11-28T06-00-19-00-00_extraction_ETJw2C9m76LYYobbahD2J3.eval",
+  "log_sha256": "1756eceb3a969caa8f2bc15b6c698133b055e7463f22e1a96d6b0b3d16866c52",
   "metrics": [
     {
       "name": "normalized_regulatory_scorer",
