@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import UTC, datetime
 from pathlib import Path
@@ -42,6 +43,7 @@ def generate_evidence_report(
     out_json: Path | None = None,
     readme_path: Path | None = None,
     schema_path: Path | None = None,
+    ci_run_url: str | None = None,
 ) -> EvidenceReport:
     """Build Contract C8 evidence.json strictly from committed artifacts on disk."""
     results_dir = repo_root / "results"
@@ -259,9 +261,18 @@ def generate_evidence_report(
                 f"Evidence row '{r.id}' references missing path: {r.results_path}"
             )
 
+    resolved_ci_url = ci_run_url
+    if resolved_ci_url is None and os.environ.get("GITHUB_RUN_ID"):
+        srv = os.environ.get("GITHUB_SERVER_URL", "https://github.com").rstrip("/")
+        repo = os.environ.get("GITHUB_REPOSITORY", "")
+        run_id = os.environ.get("GITHUB_RUN_ID", "")
+        if repo and run_id:
+            resolved_ci_url = f"{srv}/{repo}/actions/runs/{run_id}"
+
     report = EvidenceReport(
         generated_at=datetime.now(UTC),
         commit_sha=commit_sha,
+        ci_run_url=resolved_ci_url,
         rows=rows,
     )
     report_dict = report.model_dump(mode="json")

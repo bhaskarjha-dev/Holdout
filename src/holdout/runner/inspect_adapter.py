@@ -23,7 +23,7 @@ from inspect_ai.model import (
     GenerateConfig,
 )
 from inspect_ai.scorer import Scorer, pass_at, pass_k
-from inspect_ai.solver import Solver, solver
+from inspect_ai.solver import Solver, generate, solver
 
 import holdout
 from holdout.schemas.c2 import (
@@ -338,7 +338,7 @@ def write_run_artifacts(
         run_results.model_dump_json(indent=2) + "\n",
         encoding="utf-8",
     )
-    with samples_path.open("w", encoding="utf-8") as fh:
+    with samples_path.open("w", encoding="utf-8", newline="\n") as fh:
         for s in samples:
             fh.write(s.model_dump_json() + "\n")
     return results_path, samples_path
@@ -377,9 +377,14 @@ def run_suite_with_inspect(
         reducers = ["mean", pass_at(1), pass_k(epochs)]
     task_epochs = Epochs(epochs, reducers) if epochs > 1 else 1
 
+    active_solver: Solver | list[Solver] = (
+        solver_impl
+        if solver_impl is not None
+        else (fixture_prediction_solver() if model == "mockllm/model" else [generate()])
+    )
     task = Task(
         dataset=dataset,
-        solver=solver_impl or fixture_prediction_solver(),
+        solver=active_solver,
         scorer=scorers,
         epochs=task_epochs,
         sandbox=sandbox,

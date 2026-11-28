@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -140,6 +141,7 @@ max_p95_latency_s = 2.5
     cases_path.write_text(
         "\n".join(c.model_dump_json() for c in starter_cases) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
 
     wf_template = Path("templates/adopter/generic/holdout-gate.yml")
@@ -164,12 +166,25 @@ def run(
     model: str = typer.Option("offline-fixture", help="Inspect model or 'offline-fixture'"),
     results_root: Path = typer.Option(Path("results"), help="Output root for C2 results"),
     scorer_kind: str = typer.Option(
-        "normalized", help="normalized|exact|fuzzy|recall|c4|indiafinbench_strict"
+        "normalized",
+        help="normalized|exact|fuzzy|recall|c4|indiafinbench_strict|calibrated_judge|indiafinbench_composite",
+    ),
+    calibration_path: Path | None = typer.Option(
+        None,
+        help="JudgeCalibrationRecord JSON when using calibrated_judge or indiafinbench_composite",
+    ),
+    dimension: Dimension = typer.Option(
+        "correctness", help="Judge dimension for calibrated_judge: correctness|groundedness"
     ),
 ) -> None:
     """Run an Inspect AI evaluation suite and emit C2 results.json + samples.jsonl."""
+    from inspect_ai.scorer import Scorer
+    from inspect_ai.solver import Solver, generate, system_message
+
     from holdout.runner.inspect_adapter import fixture_prediction_solver, run_suite_with_inspect
+    from holdout.schemas.c2 import CalibrationRef
     from holdout.scorers.c4_trajectory import c4_trajectory_scorer
+    from holdout.scorers.calibrated_judge import calibrated_judge_scorer, load_verified_calibration
     from holdout.scorers.deterministic import (
         clause_recall_at_k,
         exact_match_scorer,
@@ -177,29 +192,69 @@ def run(
         indiafinbench_strict_scorer,
         normalized_regulatory_scorer,
     )
-    from holdout.suites.indiafinbench import extractive_baseline_solver
+    from holdout.suites.indiafinbench import (
+        SYSTEM_PROMPT as INDIAFINBENCH_SYSTEM_PROMPT,
+    )
+    from holdout.suites.indiafinbench import (
+        extractive_baseline_solver,
+    )
 
     ds_path = dataset or Path(f"suites/{suite}/cases.jsonl")
     if not ds_path.exists():
         raise typer.BadParameter(f"Dataset not found: {ds_path}")
 
-    scorer_map = {
-        "normalized": normalized_regulatory_scorer(),
-        "exact": exact_match_scorer(),
-        "fuzzy": fuzzy_match_scorer(),
-        "recall": clause_recall_at_k(k=5),
-        "c4": c4_trajectory_scorer(),
-        "indiafinbench_strict": indiafinbench_strict_scorer(),
-    }
-    if scorer_kind not in scorer_map:
-        raise typer.BadParameter(f"Unknown scorer_kind '{scorer_kind}'")
+    judged_metrics: set[str] | None = None
+    cal_refs: dict[str, CalibrationRef] | None = None
+    active_scorers: Scorer | list[Scorer]
+
+    if scorer_kind in {"calibrated_judge", "indiafinbench_composite"}:
+        if calibration_path is None:
+            raise typer.BadParameter(
+                f"--calibration-path is required when --scorer-kind={scorer_kind}"
+            )
+        _, cal_ref = load_verified_calibration(calibration_path, dimension=dimension)
+        judge_sc = calibrated_judge_scorer(calibration_path=calibration_path, dimension=dimension)
+        judged_metrics = {"calibrated_judge_scorer"}
+        cal_refs = {"calibrated_judge_scorer": cal_ref}
+        active_scorers = (
+            [indiafinbench_strict_scorer(), judge_sc]
+            if scorer_kind == "indiafinbench_composite"
+            else judge_sc
+        )
+    else:
+        scorer_map = {
+            "normalized": normalized_regulatory_scorer(),
+            "exact": exact_match_scorer(),
+            "fuzzy": fuzzy_match_scorer(),
+            "recall": clause_recall_at_k(k=5),
+            "c4": c4_trajectory_scorer(),
+            "indiafinbench_strict": indiafinbench_strict_scorer(),
+        }
+        if scorer_kind not in scorer_map:
+            raise typer.BadParameter(f"Unknown scorer_kind '{scorer_kind}'")
+        active_scorers = scorer_map[scorer_kind]
 
     use_mock = model == "offline-fixture"
     inspect_model = "mockllm/model" if use_mock else model
-    solver_impl = (
-        extractive_baseline_solver()
-        if (use_mock and suite == "indiafinbench")
-        else (fixture_prediction_solver() if use_mock else None)
+    if use_mock:
+        solver_impl: Solver | list[Solver] = (
+            extractive_baseline_solver()
+            if suite == "indiafinbench"
+            else fixture_prediction_solver()
+        )
+    else:
+        sys_prompt = (
+            INDIAFINBENCH_SYSTEM_PROMPT
+            if suite == "indiafinbench"
+            else "Answer concisely using verified regulatory context."
+        )
+        solver_impl = [system_message(sys_prompt), generate()]
+
+    suite_card = Path(f"suites/{suite}/dataset-card.json")
+    resolved_card = (
+        suite_card
+        if suite_card.exists() and ds_path.name in {"cases.jsonl", "indiafinbench.jsonl"}
+        else None
     )
     suite_kind = "agent" if suite == "agent" else "offline"
 
@@ -208,12 +263,15 @@ def run(
         suite_kind=suite_kind,
         dataset_path=ds_path,
         dataset_version="1.0.0",
-        scorers=scorer_map[scorer_kind],
+        card_path=resolved_card,
+        scorers=active_scorers,
         solver_impl=solver_impl,
         model=inspect_model,
         model_aliases={"default": "deterministic-baseline" if use_mock else model},
         epochs=epochs,
         results_root=results_root,
+        judged_metrics=judged_metrics,
+        calibration_refs=cal_refs,
     )
     console.print(f"[green]Suite '{suite}' completed -> {out_dir}[/green]")
     for m in run_res.metrics:
@@ -343,13 +401,30 @@ def label_export_csv(
     items_path: Path = typer.Option(Path("calibration/items_test.jsonl")),
     out_csv: Path = typer.Option(Path("calibration/sitting_blind.csv")),
     rater_id: RaterId = typer.Option("r1"),
+    dimension: Dimension | None = typer.Option(
+        None, help="Filter items by correctness|groundedness"
+    ),
+    skip_labeled: Path | None = typer.Option(
+        None, help="Optional HumanLabelRecord JSONL to exclude already-labeled items for this rater"
+    ),
     seed: int = typer.Option(42),
     limit: int | None = typer.Option(None),
 ) -> None:
     """Export shuffled blind items to CSV for offline sitting."""
     items = load_calibration_items(items_path)
+    if dimension is not None:
+        items = [it for it in items if it.dimension == dimension]
+    if skip_labeled is not None and skip_labeled.exists():
+        done = {
+            (r.item_id, r.dimension)
+            for r in load_human_labels(skip_labeled)
+            if r.rater_id == rater_id
+        }
+        items = [it for it in items if (it.item_id, it.dimension) not in done]
     export_blind_csv(items, out_csv, rater_id=rater_id, seed=seed, limit=limit)
-    console.print(f"[green]Exported blind CSV -> {out_csv}[/green]")
+    console.print(
+        f"[green]Exported {len(items) if limit is None else min(limit, len(items))} blind items -> {out_csv}[/green]"
+    )
 
 
 @label_app.command("import-csv")
@@ -626,7 +701,100 @@ def adoption(
 def evidence(
     readme: Path = typer.Option(Path("README.md")),
     out_json: Path = typer.Option(Path("evidence.json")),
+    ci_run_url: str | None = typer.Option(None, help="Optional CI workflow run URL"),
 ) -> None:
     """Generate Contract C8 evidence.json and update README.md evidence table."""
-    report = generate_evidence_report(out_json=out_json, readme_path=readme)
+    report = generate_evidence_report(out_json=out_json, readme_path=readme, ci_run_url=ci_run_url)
     console.print(f"[green]Generated {len(report.rows)} evidence rows -> {out_json}[/green]")
+
+
+@app.command("repro-indiafinbench")
+def repro_indiafinbench(
+    runs: list[Path] = typer.Option(
+        ..., help="One or more results.json files from IndiaFinBench runs"
+    ),
+    out_json: Path = typer.Option(Path("results/indiafinbench/repro_comparison.json")),
+) -> None:
+    """Compare strict vs calibrated judge IndiaFinBench runs across models (Spearman rank rho)."""
+    from holdout.suites.indiafinbench import spearman_rank_correlation
+
+    rows_out: list[dict[str, object]] = []
+    strict_vals: list[float] = []
+    judge_vals: list[float] = []
+
+    for rpath in runs:
+        rr = RunResults.model_validate_json(rpath.read_text(encoding="utf-8"))
+        model_label = ", ".join(sorted(set(rr.model_aliases.values()))) or rpath.parent.name
+        m_map = {m.name: m.value for m in rr.metrics}
+        s_val = m_map.get("indiafinbench_strict_scorer")
+        j_val = m_map.get("calibrated_judge_scorer")
+        rows_out.append(
+            {
+                "model": model_label,
+                "results_path": rpath.as_posix(),
+                "strict_score": s_val,
+                "judge_score": j_val,
+            }
+        )
+        if s_val is not None and j_val is not None:
+            strict_vals.append(s_val)
+            judge_vals.append(j_val)
+
+    rho, pval = spearman_rank_correlation(strict_vals, judge_vals)
+    payload = {
+        "n_models": len(rows_out),
+        "paired_models_for_rank": len(strict_vals),
+        "spearman_rho": round(rho, 4),
+        "spearman_pvalue": round(pval, 6),
+        "models": rows_out,
+    }
+    out_json.parent.mkdir(parents=True, exist_ok=True)
+    out_json.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    console.print(
+        f"[green]IndiaFinBench Repro Comparison[/green]: models={len(rows_out)}, "
+        f"paired={len(strict_vals)}, Spearman rho={rho:.4f} (p={pval:.4f}) -> {out_json}"
+    )
+
+
+@app.command()
+def doctor() -> None:
+    """Check API key availability, blind human label counts, calibration records, and IndiaFinBench status."""
+    from collections import Counter
+
+    api_envs = [
+        "GEMINI_API_KEY",
+        "GROQ_API_KEY",
+        "MISTRAL_API_KEY",
+        "OPENAI_API_KEY",
+        "ANTHROPIC_API_KEY",
+    ]
+    console.print("[bold]1. Provider Credentials[/bold]")
+    for env_name in api_envs:
+        present = bool(os.environ.get(env_name))
+        console.print(f"  - {env_name}: {'set' if present else 'unset'}")
+
+    labels = load_human_labels(Path("calibration/labels.jsonl"))
+    r2_labels = load_human_labels(Path("calibration/rater2.jsonl"))
+    counts = Counter((r.rater_id, r.dimension) for r in labels)
+    r2_count = sum(1 for r in r2_labels if r.rater_id == "r2") + sum(
+        1 for r in labels if r.rater_id == "r2"
+    )
+    records = (
+        sorted(Path("calibration/records").glob("*.json"))
+        if Path("calibration/records").exists()
+        else []
+    )
+    console.print("[bold]2. Judge Calibration Progress[/bold]")
+    console.print(
+        f"  - r1 labels: correctness={counts[('r1', 'correctness')]}/150, groundedness={counts[('r1', 'groundedness')]}/150"
+    )
+    console.print(
+        f"  - r1_washout labels: correctness={counts[('r1_washout', 'correctness')]}/50, groundedness={counts[('r1_washout', 'groundedness')]}/50"
+    )
+    console.print(f"  - r2 labels (Layer-2): {r2_count}/60")
+    console.print(f"  - Calibration dossiers in calibration/records/: {len(records)}")
+
+    ifb_path = Path(".holdout_data/indiafinbench/indiafinbench.jsonl")
+    ifb_n = len(ifb_path.read_text(encoding="utf-8").splitlines()) if ifb_path.exists() else 0
+    console.print("[bold]3. IndiaFinBench Dataset[/bold]")
+    console.print(f"  - .holdout_data/indiafinbench/indiafinbench.jsonl: {ifb_n}/406 items")

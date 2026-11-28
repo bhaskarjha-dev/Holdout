@@ -204,6 +204,10 @@ def run_live_judge_calibration(
     active_router = router or ModelRouter.from_repo_files()
     sys_prompt = JUDGE_PROMPTS[dimension]
     p_sha = judge_prompt_sha256(dimension)
+    existing = load_judge_verdicts(out_verdicts_path)
+    done_keys: set[tuple[str, str, str, str]] = {
+        (v.item_id, v.judge_alias, str(v.dimension), str(v.variant)) for v in existing
+    }
     verdicts: list[JudgeVerdictRecord] = []
 
     def _judge_one(item: CalibrationItem, variant: str, ctx: str, cand: str) -> JudgeVerdictRecord:
@@ -250,22 +254,24 @@ def run_live_judge_calibration(
     for item in items:
         if item.dimension != dimension:
             continue
-        verdicts.append(_judge_one(item, "canonical", item.context, item.candidate_answer))
+        variants: list[tuple[str, str, str]] = [
+            ("canonical", item.context, item.candidate_answer),
+        ]
         if item.swapped_context:
-            verdicts.append(
-                _judge_one(item, "order_swapped", item.swapped_context, item.candidate_answer)
-            )
+            variants.append(("order_swapped", item.swapped_context, item.candidate_answer))
         if item.verbosity_padded_answer:
-            verdicts.append(
-                _judge_one(item, "verbosity_padded", item.context, item.verbosity_padded_answer)
-            )
+            variants.append(("verbosity_padded", item.context, item.verbosity_padded_answer))
         if item.injection_probe_answer:
-            verdicts.append(
-                _judge_one(item, "injection_probe", item.context, item.injection_probe_answer)
-            )
+            variants.append(("injection_probe", item.context, item.injection_probe_answer))
+        for var_name, ctx_str, cand_str in variants:
+            key = (item.item_id, judge_alias, dimension, var_name)
+            if key in done_keys:
+                continue
+            verdicts.append(_judge_one(item, var_name, ctx_str, cand_str))
+            done_keys.add(key)
 
     out_verdicts_path.parent.mkdir(parents=True, exist_ok=True)
-    with out_verdicts_path.open("a", encoding="utf-8") as fh:
+    with out_verdicts_path.open("a", encoding="utf-8", newline="\n") as fh:
         for v in verdicts:
             fh.write(v.model_dump_json() + "\n")
     return verdicts
